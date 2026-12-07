@@ -7,13 +7,21 @@ from matplotlib.colors import LogNorm
 from simulacao import LIMITE_DETECCAO
 from varredura import coluna, grade
 
-# Cores fixas por entidade (a mesma variante tem sempre a mesma cor).
+# Esquema de cores das variáveis, usado por TODAS as visualizações.
+# Para mudar em todo lugar: figuras.CORES_VARIAVEIS.update(x="#...", ...)
+CORES_VARIAVEIS = dict(
+    x="#008a17",    # verde   — células CD4+ não infectadas
+    y1="#257de0",   # azul    — células infectadas pela normal
+    y2="#f47230",   # laranja — células infectadas pela resistente
+    v1="#6a4ce2",   # violeta — vírus normal
+    v2="#ec4647",   # vermelho — vírus resistente
+)
+ROTULOS_VARIAVEIS = dict(x="$x$", y1="$y_1$", y2="$y_2$", v1="$v_1$", v2="$v_2$")
+
+# Cores auxiliares (não são variáveis).
 COR = dict(
-    normal="#257de0",      # azul
-    resistente="#f47230",  # laranja
-    total="#191919",       # quase preto
-    celulas="#008a17",     # verde
-    neutro="#666666",
+    total="#191919",       # quase preto (carga total)
+    neutro="#666666",      # linhas de referência
 )
 
 plt.rcParams.update({
@@ -62,8 +70,9 @@ def tratamento(res, mostrar_pre=True, dias_antes=30, titulo=None, ylim=None):
         ax1.text(0, ylim[1], "  início da terapia", ha="left", va="top", fontsize=8,
                  color=COR["neutro"])
     ax1.semilogy(t, y[3] + y[4], color=COR["total"], label="total")
-    ax1.semilogy(t, y[3], color=COR["normal"], lw=1.6, label="normal ($v_1$)")
-    ax1.semilogy(t, y[4], color=COR["resistente"], lw=1.6,
+    ax1.semilogy(t, y[3], color=CORES_VARIAVEIS["v1"], lw=1.6,
+                 label="normal ($v_1$)")
+    ax1.semilogy(t, y[4], color=CORES_VARIAVEIS["v2"], lw=1.6,
                  label="resistente ($v_2$)")
     ax1.axhline(LIMITE_DETECCAO, color=COR["neutro"], lw=1, ls=":")
     ax1.text(t[-1], LIMITE_DETECCAO, "limite de detecção", ha="right",
@@ -72,7 +81,7 @@ def tratamento(res, mostrar_pre=True, dias_antes=30, titulo=None, ylim=None):
     ax1.set_ylabel("vírus livre (por µL)")
     ax1.legend(loc="center right", frameon=False)
 
-    ax2.plot(t, y[0], color=COR["celulas"])
+    ax2.plot(t, y[0], color=CORES_VARIAVEIS["x"])
     ax2.set_ylabel("CD4+ não infectadas\n(por µL)")
     ax2.set_xlabel("dias desde o início da terapia")
     for ax in (ax1, ax2):
@@ -120,7 +129,7 @@ def mapa(linhas, eixo_x, eixo_y, metrica, rotulo_x=None, rotulo_y=None,
     im = ax.pcolormesh(xs, ys, Z, cmap="Blues", norm=norm, shading="nearest")
     fig.colorbar(im, ax=ax, label=rotulo_cor or metrica)
     if curva is not None:
-        ax.plot(*curva, color=COR["resistente"], lw=2)
+        ax.plot(*curva, color=COR["total"], lw=2)
     ax.set_xlabel(rotulo_x or eixo_x)
     ax.set_ylabel(rotulo_y or eixo_y)
     ax.grid(False)
@@ -128,23 +137,30 @@ def mapa(linhas, eixo_x, eixo_y, metrica, rotulo_x=None, rotulo_y=None,
     return fig
 
 
-def variaveis(res):
-    """x, y1, y2, v1 e v2 no tempo, um painel por variável.
+def variaveis(res, cores=None, log=True):
+    """x, y1, y2, v1 e v2 no tempo, num único gráfico.
 
+    cores : dicionário {variável: cor}; por padrão, CORES_VARIAVEIS.
+    log   : eixo y em escala log (as variáveis vão de ~1e-3 a ~1e4).
     Inclui a fase sem droga (t < 0) quando a simulação a tiver; t = 0 é o
     início da terapia (linha tracejada).
     """
+    cores = {**CORES_VARIAVEIS, **(cores or {})}
     if res.t_pre is not None:
         t = np.concatenate([res.t_pre, res.t[1:]])
         y = np.concatenate([res.y_pre, res.y[:, 1:]], axis=1)
     else:
         t, y = res.t, res.y
-    nomes = ["$x$", "$y_1$", "$y_2$", "$v_1$", "$v_2$"]
-    fig, axs = plt.subplots(5, 1, figsize=(7, 9), sharex=True)
-    for ax, nome, serie in zip(axs, nomes, y):
-        ax.plot(t, serie, color=COR["total"], lw=1.5)
-        ax.set_ylabel(nome + " (por µL)")
-        ax.axvline(0, color=COR["neutro"], ls="--", lw=1)
-    axs[-1].set_xlabel("dias desde o início da terapia")
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    for nome, serie in zip(["x", "y1", "y2", "v1", "v2"], y):
+        ax.plot(t, serie, color=cores[nome], lw=1.6, label=ROTULOS_VARIAVEIS[nome])
+    if log:
+        ax.set_yscale("log")
+        finais = y[:, -1][y[:, -1] > 0]  # garante que o valor final de todas apareça
+        ax.set_ylim(bottom=min(1e-4, 0.3 * finais.min()) if len(finais) else 1e-4)
+    ax.axvline(0, color=COR["neutro"], ls="--", lw=1)
+    ax.set_xlabel("dias desde o início da terapia")
+    ax.set_ylabel("por µL")
+    ax.legend(frameon=False, ncol=5, loc="upper center", bbox_to_anchor=(0.5, 1.12))
     fig.tight_layout()
     return fig
