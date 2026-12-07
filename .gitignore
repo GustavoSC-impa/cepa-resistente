@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Livros/capítulos (direitos autorais, > 100 MB)
+Virus dynamics digitalizado.pdf
+cap5.pdf
+
+# Office lock files
+~$*
