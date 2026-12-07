@@ -75,8 +75,49 @@ def test_jacobiana_por_diferencas_finitas():
 
 def test_set_point_simulado_igual_analitico():
     p = mod.parametros()
+    # com o critério padrão (1e-6 por dia) o erro relativo fica ~1e-5
     assert np.allclose(obter_set_point(p, "simulado"),
-                       obter_set_point(p, "analitico"), rtol=1e-6)
+                       obter_set_point(p, "analitico"), rtol=1e-4)
+
+
+def test_criterio_de_estabilizacao():
+    from simulacao import CriterioEstabilizacao, estabilizar, variacao_relativa
+    p = mod.parametros()
+    eq = mod.equilibrio(p)
+    dias_anteriores = 0
+    for tol in (1e-4, 1e-6, 1e-8):
+        c = CriterioEstabilizacao(*(tol,) * 5)
+        t, y, dia = estabilizar(p, c)
+        # critério vale no fim e estado fica perto do equilíbrio analítico
+        assert np.all(variacao_relativa(y[:, -1:], p)[:, 0] <= tol)
+        assert np.max(np.abs(y[:, -1] - eq) / eq) < 100 * tol
+        # tolerância mais apertada -> demora mais
+        assert dia > dias_anteriores
+        dias_anteriores = dia
+
+
+def test_simulacao_guarda_fase_sem_droga():
+    res = simular(Fase(50, dict(m1=0.1)))
+    assert res.t_pre[0] < 0 and res.t_pre[-1] == 0
+    assert np.allclose(res.y_pre[:, 0], [1000, 0, 0, 1e-3, 0])
+    assert np.allclose(res.y_pre[:, -1], res.set_point)
+    assert np.isfinite(res.dia_estabilizacao)
+
+
+def test_nao_estabilizar_avisa_ou_falha():
+    import warnings
+    from simulacao import CriterioEstabilizacao, estabilizar
+    p = mod.parametros(k2=100.0)  # custo zero: leva séculos
+    try:
+        estabilizar(p, CriterioEstabilizacao(dias_max=2000))
+        raise AssertionError("deveria falhar")
+    except RuntimeError:
+        pass
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        _, _, dia = estabilizar(p, CriterioEstabilizacao(
+            dias_max=2000, se_nao_estabilizar="aviso"))
+    assert np.isnan(dia) and len(w) == 1
 
 
 def test_protocolo_em_fases_e_continuo():

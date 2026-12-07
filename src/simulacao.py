@@ -9,9 +9,16 @@ Exemplo:
     res = simular([Fase(400, dict(m1=0.1), "terapia")])
     print(res.metricas())
 
-Tempo: t = 0 é o início da primeira fase (início da terapia).
+Tempo: t = 0 é o início da primeira fase (início da terapia). A fase sem
+droga até o set point fica guardada em Resultado.t_pre / Resultado.y_pre, com
+tempos negativos (começa na infecção, em t = -Resultado.dia_estabilizacao).
+
+Critério de estabilização (CriterioEstabilizacao): a variação relativa de cada
+variável, |dX/dt| / X (por dia), tem de ficar abaixo da tolerância daquela
+variável durante uma janela contínua de dias.
 """
 
+import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -31,6 +38,37 @@ OPCOES_INTEGRADOR = dict(method="LSODA", rtol=1e-10, atol=1e-14)
 
 
 @dataclass
+class CriterioEstabilizacao:
+    """Quando considerar que o sistema sem droga chegou ao set point.
+
+    var_* : tolerância da variação relativa |dX/dt| / X, por dia, de cada
+            variável (ex.: 1e-6 = varia menos de 0,0001% por dia).
+    janela_dias : o critério tem de valer continuamente por esse tempo.
+    passo_dias  : intervalo entre as verificações.
+    dias_max    : limite de tempo para estabilizar.
+    piso        : evita divisão por zero quando uma variável vale ~0.
+    se_nao_estabilizar : "erro" (padrão) ou "aviso" — com "aviso", usa o estado
+                  em dias_max e marca dia_estabilizacao = nan (útil em
+                  varreduras; ex.: custo de aptidão zero leva séculos).
+    """
+    var_x: float = 1e-6
+    var_y1: float = 1e-6
+    var_y2: float = 1e-6
+    var_v1: float = 1e-6
+    var_v2: float = 1e-6
+    janela_dias: float = 10.0
+    passo_dias: float = 0.5
+    dias_max: float = 50000.0
+    piso: float = 1e-9
+    se_nao_estabilizar: str = "erro"
+
+    @property
+    def tolerancias(self):
+        return np.array([self.var_x, self.var_y1, self.var_y2,
+                         self.var_v1, self.var_v2])
+
+
+@dataclass
 class Fase:
     """Trecho do protocolo com parâmetros fixos."""
     dias: float
@@ -46,6 +84,9 @@ class Resultado:
     fases: list
     parametros: list         # dicionário de parâmetros de cada fase
     base: dict               # parâmetros sem droga (antes da terapia)
+    t_pre: np.ndarray = None   # fase sem droga (dias < 0); None se analítico
+    y_pre: np.ndarray = None
+    dia_estabilizacao: float = np.nan  # dias da infecção até o set point
 
     # Atalhos -----------------------------------------------------------
     @property
@@ -86,6 +127,7 @@ class Resultado:
         R1_com, R2_com = mod.numeros_de_reproducao(self.parametros[0])
         sp = self.set_point
         return dict(
+            dias_ate_estabilizar=self.dia_estabilizacao,
             R1_sem_droga=R1_sem, R2_sem_droga=R2_sem,
             R1_com_droga=R1_com, R2_com_droga=R2_com,
             x_set_point=sp[0], v1_set_point=sp[3], v2_set_point=sp[4],
@@ -112,11 +154,61 @@ def integrar(p, estado, dias, pontos=2000):
     return sol.t, sol.y
 
 
-def obter_set_point(p, modo="simulado", dias=5000):
+def variacao_relativa(Y, p, piso=1e-9):
+    """|dX/dt| / X (por dia) de cada variável; Y tem forma 5 × N."""
+    F = np.abs(np.array(mod.sistema(0.0, Y, p), dtype=float))
+    return F / np.maximum(np.abs(Y), piso)
+
+
+def estabilizar(p, criterio=None, estado=ESTADO_INICIAL, bloco_dias=1000.0):
+    """Simula sem droga até o critério de estabilização ser satisfeito.
+
+    Retorna (t, y, dia_estabilizacao): a trajetória da infecção até o fim da
+    janela de confirmação, e o dia em que o critério passou a valer.
+    """
+    c = criterio or CriterioEstabilizacao()
+    tol = c.tolerancias[:, None]
+    n_janela = max(1, int(round(c.janela_dias / c.passo_dias)))
+    ts, ys, t0, estado = [], [], 0.0, np.asarray(estado, dtype=float)
+
+    while t0 < c.dias_max:
+        dias = min(bloco_dias, c.dias_max - t0)
+        n = int(round(dias / c.passo_dias)) + 1
+        t, y = integrar(p, estado, dias, pontos=n)
+        if ts:
+            t, y = t[1:], y[:, 1:]
+        ts.append(t + t0)
+        ys.append(y)
+        t0 += dias
+        estado = y[:, -1]
+
+        T = np.concatenate(ts)
+        Y = np.concatenate(ys, axis=1)
+        ok = np.all(variacao_relativa(Y, p, c.piso) <= tol, axis=0)
+        # primeiro índice a partir do qual o critério vale por n_janela passos
+        falhas = np.concatenate([[0], np.cumsum(~ok)])
+        validos = np.nonzero(falhas[n_janela:] - falhas[:-n_janela] == 0)[0]
+        if len(validos):
+            i = validos[0]
+            fim = i + n_janela
+            return T[:fim], Y[:, :fim], T[i]
+
+    rel = variacao_relativa(Y[:, -1:], p, c.piso)[:, 0]
+    acima = [f"{n} ({r:.2g} > {tl:.2g})" for n, r, tl
+             in zip(mod.NOMES, rel, c.tolerancias) if r > tl]
+    msg = (f"não estabilizou em {c.dias_max:g} dias; ainda acima da tolerância: "
+           f"{', '.join(acima)}. Afrouxe as tolerâncias ou aumente dias_max.")
+    if c.se_nao_estabilizar == "aviso":
+        warnings.warn(msg)
+        return T, Y, np.nan
+    raise RuntimeError(msg)
+
+
+def obter_set_point(p, modo="simulado", criterio=None):
     """Estado sem droga no equilíbrio.
 
-    modo="simulado": integra a partir da condição inicial do enunciado
-                     (como o enunciado pede);
+    modo="simulado": integra a partir da condição inicial do enunciado até o
+                     critério de estabilização (como o enunciado pede);
     modo="analitico": usa modelo.equilibrio (muito mais rápido, útil nas
                       varreduras; os dois coincidem — ver tests/).
     """
@@ -124,22 +216,33 @@ def obter_set_point(p, modo="simulado", dias=5000):
         return mod.equilibrio(p)
     if modo != "simulado":
         raise ValueError("modo deve ser 'simulado' ou 'analitico'")
-    _, y = integrar(p, ESTADO_INICIAL, dias, pontos=2)
+    _, y, _ = estabilizar(p, criterio)
     return y[:, -1]
 
 
-def simular(fases, base=None, set_point="simulado", pontos_por_fase=2000):
+def simular(fases, base=None, set_point="simulado", pontos_por_fase=2000,
+            criterio=None):
     """Leva o paciente ao set point e aplica as fases em sequência.
 
-    fases : lista de Fase (ou uma única Fase).
-    base  : alterações dos parâmetros sem droga (ex.: dict(k2=80, j12=1e-4)).
-            A droga deve vir nas fases, não aqui.
+    fases     : lista de Fase (ou uma única Fase).
+    base      : alterações dos parâmetros sem droga (ex.: dict(k2=80, j12=1e-4)).
+                A droga deve vir nas fases, não aqui.
+    set_point : "simulado" (infecção -> estabilização, guardada em t_pre/y_pre)
+                ou "analitico" (começa direto no equilíbrio calculado).
+    criterio  : CriterioEstabilizacao usado no modo "simulado".
     """
     if isinstance(fases, Fase):
         fases = [fases]
     base = dict(base or {})
     p_base = mod.parametros(**base)
-    estado = obter_set_point(p_base, set_point)
+    t_pre = y_pre = None
+    dia_est = np.nan
+    if set_point == "simulado":
+        t_pre, y_pre, dia_est = estabilizar(p_base, criterio)
+        t_pre = t_pre - t_pre[-1]  # termina em 0 = início da terapia
+        estado = y_pre[:, -1]
+    else:
+        estado = obter_set_point(p_base, set_point)
     sp = estado.copy()
 
     ts, ys, params, t0 = [], [], [], 0.0
@@ -156,4 +259,5 @@ def simular(fases, base=None, set_point="simulado", pontos_por_fase=2000):
 
     return Resultado(t=np.concatenate(ts), y=np.concatenate(ys, axis=1),
                      set_point=sp, fases=list(fases), parametros=params,
-                     base=p_base)
+                     base=p_base, t_pre=t_pre, y_pre=y_pre,
+                     dia_estabilizacao=dia_est)

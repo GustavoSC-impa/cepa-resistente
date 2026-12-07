@@ -78,7 +78,7 @@ As contas usam a notação antiga (m e n na variante resistente; droga como k1 =
 | Módulo | O que faz |
 |---|---|
 | `modelo.py` | parâmetros (enunciado + novos), EDOs, R₁ e R₂, equilíbrio analítico (generaliza as contas de `notas/`), jacobiana e autovalores |
-| `simulacao.py` | protocolo em **fases**: leva o paciente ao set point (simulado, como pede o enunciado, ou analítico) e aplica as fases em sequência; `Resultado.metricas()` resume a simulação |
+| `simulacao.py` | protocolo em **fases**: simula sem droga da infecção até estabilizar (`CriterioEstabilizacao`) e aplica as fases em sequência; guarda a fase sem droga (`t_pre`, `y_pre`); `Resultado.metricas()` resume a simulação |
 | `varredura.py` | varreduras 1D e grades 2D de qualquer parâmetro; salva CSV |
 | `figuras.py` | gráficos padronizados (tratamento, varredura em painéis, mapa de calor) |
 | `experimentos.py` | experimentos prontos: `tratamento`, `varreduras`, `mapa`, `tipo_droga` |
@@ -95,6 +95,8 @@ res = simular([Fase(100, dict(m1=0.1), "terapia"),
               base=dict(k2=80))        # paciente com custo de aptidão de 20%
 print(res.metricas())                  # R1, R2, queda em log, rebote, ...
 ```
+
+**Critério de estabilização** (`CriterioEstabilizacao`): a fase sem droga termina quando a variação relativa |dX/dt|/X de **cada** variável fica abaixo da sua tolerância (`var_x`, `var_y1`, `var_y2`, `var_v1`, `var_v2`, padrão 1e-6 por dia) durante `janela_dias` seguidos (padrão 10). Com o padrão, o set point é atingido ~563 dias após a infecção, com erro relativo ~1e-5 em relação ao equilíbrio analítico. Com custo de aptidão zero (k2 = k1) a estabilização leva séculos; use `se_nao_estabilizar="aviso"` e um `dias_max` menor nas varreduras.
 
 Regras: a droga vai nas fases (`m1`, `m2`, `n1`, `n2`); o resto (`k2`, `j12`, `j21`, ...) vai em `base` e muda o paciente desde antes da terapia. Nas varreduras, os parâmetros de droga entram na fase de terapia e os demais na `base`.
 

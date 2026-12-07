@@ -23,12 +23,14 @@ PARAMETROS_DROGA = {"m1", "m2", "n1", "n2"}
 
 
 def varrer(eixos, droga, dias=400, base=None, set_point="analitico",
-           pontos=1500, metricas_kw=None):
+           pontos=1500, metricas_kw=None, criterio=None):
     """Roda o protocolo "set point -> terapia" para cada combinação.
 
     eixos   : {nome_do_parametro: lista_de_valores}; com 2+ eixos faz a grade.
     droga   : alterações da fase de terapia (ex.: dict(m1=0.1)).
     base    : alterações do paciente sem droga.
+    set_point : "analitico" (rápido) ou "simulado" (infecção -> estabilização
+                pelo `criterio`, como o enunciado pede).
     Retorna uma lista de dicionários (valores varridos + métricas).
     """
     nomes = list(eixos)
@@ -39,7 +41,7 @@ def varrer(eixos, droga, dias=400, base=None, set_point="analitico",
         for n, v in zip(nomes, valores):
             (d if n in PARAMETROS_DROGA else b)[n] = v
         res = simular([Fase(dias, d, "terapia")], base=b, set_point=set_point,
-                      pontos_por_fase=pontos)
+                      pontos_por_fase=pontos, criterio=criterio)
         linha = dict(zip(nomes, valores))
         linha.update(res.metricas(**(metricas_kw or {})))
         linhas.append(linha)
