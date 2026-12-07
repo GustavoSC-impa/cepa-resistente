@@ -57,10 +57,12 @@ Faixas de referência do enunciado: mutação 10⁻⁵ a 10⁻⁴ por evento de 
 |---|---|
 | `enunciado/` | enunciado do projeto |
 | `notas/` | contas à mão: diagrama/equações (`viruuuss.jpg`) e equilíbrios (`Estabilidade*.jpg`) |
-| `notebooks/` | primeira implementação em Python (odeint) — duas versões com parâmetros diferentes |
+| `legado/` | primeira implementação em Python (odeint), **sem alterações** — duas versões com parâmetros diferentes |
 | `rascunhos/` | roteiro do artigo (`.docx`) e planilha comparando parâmetros e equilíbrios |
-| `src/` | código final (a fazer) |
-| `figuras/` | figuras do artigo (a fazer) |
+| `src/` | código novo: modelo, framework de simulação, varreduras e figuras |
+| `tests/` | testes de consistência do modelo e do framework |
+| `figuras/` | figuras geradas por `src/experimentos.py` |
+| `resultados/` | tabelas (CSV) das varreduras |
 | `artigo/` | mini-artigo de até 3 páginas (a fazer) |
 
 ### Notas sobre as contas à mão (`notas/`)
@@ -71,25 +73,57 @@ As contas usam a notação antiga (m e n na variante resistente; droga como k1 =
 - **Caso y1 = 0 (Estabilidade5):** só é consistente se a infecção pela variante normal também for zerada (m1 = 0).
 - **Caso geral (Estabilidade3, Estabilidade4):** equação de 2º grau em x; a raiz fisicamente válida é a **menor** (sinal "−"); a outra gera populações negativas.
 
+## Framework de simulação (`src/`)
+
+| Módulo | O que faz |
+|---|---|
+| `modelo.py` | parâmetros (enunciado + novos), EDOs, R₁ e R₂, equilíbrio analítico (generaliza as contas de `notas/`), jacobiana e autovalores |
+| `simulacao.py` | protocolo em **fases**: leva o paciente ao set point (simulado, como pede o enunciado, ou analítico) e aplica as fases em sequência; `Resultado.metricas()` resume a simulação |
+| `varredura.py` | varreduras 1D e grades 2D de qualquer parâmetro; salva CSV |
+| `figuras.py` | gráficos padronizados (tratamento, varredura em painéis, mapa de calor) |
+| `experimentos.py` | experimentos prontos: `tratamento`, `varreduras`, `mapa`, `tipo_droga` |
+
+Exemplo de uso (de dentro de `src/`):
+
+```python
+from simulacao import Fase, simular
+
+# terapia por 100 dias e depois interrupção por 200 dias
+res = simular([Fase(100, dict(m1=0.1), "terapia"),
+               Fase(200, {}, "interrupção")],
+              base=dict(k2=80))        # paciente com custo de aptidão de 20%
+print(res.metricas())                  # R1, R2, queda em log, rebote, ...
+```
+
+Regras: a droga vai nas fases (`m1`, `m2`, `n1`, `n2`); o resto (`k2`, `j12`, `j21`, ...) vai em `base` e muda o paciente desde antes da terapia. Nas varreduras, os parâmetros de droga entram na fase de terapia e os demais na `base`.
+
+Métricas de `Resultado.metricas()`: R₁ e R₂ com e sem droga, set point, fração resistente antes da terapia, carga mínima e dia do mínimo, queda em log10, dia do rebote (carga volta a ≥ 10% do set point), dia em que a resistente passa a dominar, carga e fração resistente finais, e se a carga ficou abaixo do limite de detecção.
+
+**Valores a definir pelo grupo** (estão marcados como EXEMPLO no código): `k2`, `j12`, `j21` em `modelo.py`; cenário de droga, constante usada nas varreduras e faixas em `experimentos.py`; limite de detecção e critério de rebote em `simulacao.py`.
+
 ## Estado e próximos passos
 
 - [x] Modelo definido pelo grupo
 - [x] Equilíbrios calculados à mão (e verificados)
-- [ ] Atualizar o código para o modelo adotado (o notebook ainda usa m no β das duas variantes e não tem m1, n1)
-- [ ] Usar os parâmetros de referência do enunciado (por µL)
-- [ ] Corrigir a transcrição das fórmulas no notebook (célula 2): x do caso I (`a` → `u`), y1 do caso I (`−` → `×`), "caso geral" (usar a fórmula de 2º grau)
-- [ ] Protocolo de tratamento: simular sem droga até o set point e então iniciar a terapia
-- [ ] Estabilidade: Jacobiano 5×5 e autovalores no equilíbrio
-- [ ] Variação de parâmetros: taxa de mutação, custo de aptidão (k2/k1) e eficácia da droga
-- [ ] Figuras (2 a 3) e mini-artigo
+- [x] Código novo em `src/` com o modelo adotado e os parâmetros do enunciado (os notebooks em `legado/` ficaram como estavam; neles, a célula 2 tem erros de transcrição das fórmulas: x do caso I usa `a` no lugar de `u`, y1 do caso I usa `−` no lugar de `×`, e o "caso geral" é a fórmula do caso y1 = 0)
+- [x] Protocolo de tratamento: set point sem droga → terapia
+- [x] Estabilidade: jacobiana 5×5 e autovalores no equilíbrio (numérico)
+- [x] Framework de varredura: taxa de mutação, custo de aptidão (k2/k1) e eficácia da droga
+- [ ] Definir e justificar os valores marcados como EXEMPLO
+- [ ] Escolher as 2–3 figuras do artigo e escrever o mini-artigo
 - [ ] Tabela de decisões de modelagem, tabela de parâmetros com fontes e declaração de uso de IA
 
 ## Como rodar
 
 ```
 pip install -r requirements.txt
-jupyter notebook notebooks/
+python src/experimentos.py              # gera figuras/ e resultados/
+python src/experimentos.py tratamento   # só um experimento
+python tests/test_modelo.py             # testes
+jupyter notebook legado/                # notebooks antigos
 ```
+
+Software: Python 3, NumPy, SciPy (`solve_ivp`, método LSODA, rtol = 1e-10) e Matplotlib.
 
 ## Referências
 
