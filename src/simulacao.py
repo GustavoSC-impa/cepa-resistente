@@ -72,6 +72,7 @@ class Resultado:
     dia_estabilizacao: float  # dias da infecção até o critério ser atingido
     fases: list
     parametros: list         # dicionário de parâmetros de cada fase
+    base: dict               # parâmetros sem droga (fase até estabilizar)
 
 
 def integrar(p, estado, dias, pontos=2000):
@@ -142,7 +143,8 @@ def simular(fases, base=None, pontos_por_fase=2000, criterio=None):
     if isinstance(fases, Fase):
         fases = [fases]
     base = dict(base or {})
-    t_pre, y_pre, dia_est = estabilizar(mod.parametros(**base), criterio)
+    p_base = mod.parametros(**base)
+    t_pre, y_pre, dia_est = estabilizar(p_base, criterio)
     t_pre = t_pre - t_pre[-1]  # termina em 0 = início da terapia
     estado = y_pre[:, -1]
     sp = estado.copy()
@@ -162,4 +164,4 @@ def simular(fases, base=None, pontos_por_fase=2000, criterio=None):
     return Resultado(t=np.concatenate(ts), y=np.concatenate(ys, axis=1),
                      t_pre=t_pre, y_pre=y_pre, set_point=sp,
                      dia_estabilizacao=dia_est, fases=list(fases),
-                     parametros=params)
+                     parametros=params, base=p_base)

@@ -11,8 +11,10 @@ CORES_VARIAVEIS = dict(
     y2="#f47230",   # laranja — células infectadas pela resistente
     v1="#6a4ce2",   # violeta — vírus normal
     v2="#ec4647",   # vermelho — vírus resistente
+    total="#191919",  # preto — carga viral total (v1 + v2)
 )
-ROTULOS_VARIAVEIS = dict(x="$x$", y1="$y_1$", y2="$y_2$", v1="$v_1$", v2="$v_2$")
+ROTULOS_VARIAVEIS = dict(x="$x$", y1="$y_1$", y2="$y_2$", v1="$v_1$", v2="$v_2$",
+                         total="total ($v_1+v_2$)")
 COR_REFERENCIA = "#666666"  # linhas de marcação (infecção, terapia)
 
 plt.rcParams.update({
@@ -27,7 +29,7 @@ plt.rcParams.update({
 
 
 def variaveis(res, cores=None, log=True, dias_sem_infeccao=30, titulo=None):
-    """x, y1, y2, v1 e v2 no tempo, num único gráfico.
+    """x, y1, y2, v1, v2 e a carga viral total (v1 + v2) no tempo, num único gráfico.
 
     cores : dicionário {variável: cor}; por padrão, CORES_VARIAVEIS.
     log   : eixo y em escala log (as variáveis vão de ~1e-5 a ~1e4).
@@ -45,8 +47,12 @@ def variaveis(res, cores=None, log=True, dias_sem_infeccao=30, titulo=None):
         y = np.concatenate([np.column_stack([saudavel, saudavel]), y], axis=1)
 
     fig, ax = plt.subplots(figsize=(8, 4.5))
+    # total por baixo e mais grossa: aparece onde difere de v1 e de v2
+    ax.plot(t, y[3] + y[4], color=cores["total"], lw=3, alpha=0.5,
+            label=ROTULOS_VARIAVEIS["total"], zorder=1)
     for nome, serie in zip(["x", "y1", "y2", "v1", "v2"], y):
-        ax.plot(t, serie, color=cores[nome], lw=1.6, label=ROTULOS_VARIAVEIS[nome])
+        ax.plot(t, serie, color=cores[nome], lw=1.6, label=ROTULOS_VARIAVEIS[nome],
+                zorder=2)
     if log:
         ax.set_yscale("log")
         finais = y[:, -1][y[:, -1] > 0]  # garante que o valor final de todas apareça
@@ -57,7 +63,7 @@ def variaveis(res, cores=None, log=True, dias_sem_infeccao=30, titulo=None):
             fontsize=9, color=COR_REFERENCIA)
     ax.set_xlabel("dias desde o início da terapia")
     ax.set_ylabel("por µL")
-    ax.legend(frameon=False, ncol=5, loc="upper center", bbox_to_anchor=(0.5, 1.12))
+    ax.legend(frameon=False, ncol=6, loc="upper center", bbox_to_anchor=(0.5, 1.12))
     if titulo:
         ax.set_title(titulo, pad=28)
     fig.tight_layout()
