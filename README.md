@@ -82,7 +82,7 @@ As contas usam a notação antiga (m e n na variante resistente; droga como k1 =
 | `varredura.py` | varreduras 1D e grades 2D de qualquer parâmetro; salva CSV |
 | `figuras.py` | gráficos padronizados (tratamento, varredura em painéis, mapa de calor) |
 | `experimentos.py` | experimentos prontos: `tratamento`, `varreduras`, `mapa`, `tipo_droga` |
-| `notebook_simulacao.ipynb` | **notebook para rodar e plotar**: configuração, análise (R, equilíbrios, autovalores), tratamento, fases, tipos de droga, varreduras, mapa e um explorador interativo com controles deslizantes |
+| `notebook_simulacao.ipynb` | **notebook simples**: configuração (paciente, droga, critério de estabilização), simulação e gráfico de x, y1, y2, v1 e v2 no tempo |
 
 Exemplo de uso (de dentro de `src/`):
 

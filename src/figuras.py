@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LogNorm
 
-from simulacao import LIMITE_DETECCAO, CriterioEstabilizacao, variacao_relativa
+from simulacao import LIMITE_DETECCAO
 from varredura import coluna, grade
 
 # Cores fixas por entidade (a mesma variante tem sempre a mesma cor).
@@ -128,28 +128,23 @@ def mapa(linhas, eixo_x, eixo_y, metrica, rotulo_x=None, rotulo_y=None,
     return fig
 
 
-def estabilizacao(res, criterio=None):
-    """Variação relativa |dX/dt|/X de cada variável na fase sem droga, com as
-    tolerâncias do critério (linhas tracejadas) e o dia em que ele foi atingido."""
-    if res.t_pre is None:
-        raise ValueError("simulação sem fase sem droga (use set_point='simulado')")
-    c = criterio or CriterioEstabilizacao()
-    rel = variacao_relativa(res.y_pre, res.base, c.piso)
-    t = res.t_pre - res.t_pre[0]  # dias desde a infecção
+def variaveis(res):
+    """x, y1, y2, v1 e v2 no tempo, um painel por variável.
+
+    Inclui a fase sem droga (t < 0) quando a simulação a tiver; t = 0 é o
+    início da terapia (linha tracejada).
+    """
+    if res.t_pre is not None:
+        t = np.concatenate([res.t_pre, res.t[1:]])
+        y = np.concatenate([res.y_pre, res.y[:, 1:]], axis=1)
+    else:
+        t, y = res.t, res.y
     nomes = ["$x$", "$y_1$", "$y_2$", "$v_1$", "$v_2$"]
-    cores = ["#008a17", COR["normal"], COR["resistente"], "#6a4ce2", "#ec4647"]
-    fig, ax = plt.subplots(figsize=(7, 3.5))
-    for i in range(5):
-        ax.semilogy(t, np.maximum(rel[i], 1e-16), color=cores[i], lw=1.4,
-                    label=nomes[i])
-        ax.axhline(c.tolerancias[i], color=cores[i], ls="--", lw=0.8)
-    ax.axvline(res.dia_estabilizacao, color=COR["total"], lw=1)
-    ax.set_ylim(bottom=max(1e-12, 0.1 * c.tolerancias.min()))
-    ax.text(res.dia_estabilizacao, ax.get_ylim()[1],
-            f" critério atingido\n dia {res.dia_estabilizacao:.0f}",
-            ha="left", va="top", fontsize=8)
-    ax.set_xlabel("dias desde a infecção (sem droga)")
-    ax.set_ylabel("variação relativa |dX/dt|/X (por dia)")
-    ax.legend(ncol=5, frameon=False, loc="upper center", fontsize=8)
+    fig, axs = plt.subplots(5, 1, figsize=(7, 9), sharex=True)
+    for ax, nome, serie in zip(axs, nomes, y):
+        ax.plot(t, serie, color=COR["total"], lw=1.5)
+        ax.set_ylabel(nome + " (por µL)")
+        ax.axvline(0, color=COR["neutro"], ls="--", lw=1)
+    axs[-1].set_xlabel("dias desde o início da terapia")
     fig.tight_layout()
     return fig
