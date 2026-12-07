@@ -137,18 +137,26 @@ def mapa(linhas, eixo_x, eixo_y, metrica, rotulo_x=None, rotulo_y=None,
     return fig
 
 
-def variaveis(res, cores=None, log=True):
+def variaveis(res, cores=None, log=True, dias_sem_infeccao=30):
     """x, y1, y2, v1 e v2 no tempo, num único gráfico.
 
     cores : dicionário {variável: cor}; por padrão, CORES_VARIAVEIS.
     log   : eixo y em escala log (as variáveis vão de ~1e-3 a ~1e4).
+    dias_sem_infeccao : trecho de referência antes da infecção (paciente
+            saudável: x no valor inicial, sem células infectadas nem vírus).
     Inclui a fase sem droga (t < 0) quando a simulação a tiver; t = 0 é o
     início da terapia (linha tracejada).
     """
     cores = {**CORES_VARIAVEIS, **(cores or {})}
+    t_infeccao = None
     if res.t_pre is not None:
         t = np.concatenate([res.t_pre, res.t[1:]])
         y = np.concatenate([res.y_pre, res.y[:, 1:]], axis=1)
+        t_infeccao = res.t_pre[0]
+        if dias_sem_infeccao > 0:
+            saudavel = np.array([res.y_pre[0, 0], 0, 0, 0, 0])
+            t = np.concatenate([[t_infeccao - dias_sem_infeccao, t_infeccao], t])
+            y = np.concatenate([np.column_stack([saudavel, saudavel]), y], axis=1)
     else:
         t, y = res.t, res.y
     fig, ax = plt.subplots(figsize=(8, 4.5))
@@ -159,6 +167,10 @@ def variaveis(res, cores=None, log=True):
         finais = y[:, -1][y[:, -1] > 0]  # garante que o valor final de todas apareça
         ax.set_ylim(bottom=min(1e-4, 0.3 * finais.min()) if len(finais) else 1e-4)
     ax.axvline(0, color=COR["neutro"], ls="--", lw=1)
+    if t_infeccao is not None:
+        ax.axvline(t_infeccao, color=COR["neutro"], ls="--", lw=1)
+        ax.text(t_infeccao, ax.get_ylim()[1], " infecção", ha="left", va="top",
+                fontsize=9, color=COR["neutro"])
     ax.set_xlabel("dias desde o início da terapia")
     ax.set_ylabel("por µL")
     ax.legend(frameon=False, ncol=5, loc="upper center", bbox_to_anchor=(0.5, 1.12))
