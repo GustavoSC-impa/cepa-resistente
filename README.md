@@ -79,6 +79,8 @@ Os notebooks em `legado/` têm erros de transcrição dessas fórmulas na célul
 | `notebook_simulacao.ipynb` | **ponto de entrada**: configuração (paciente, droga, critério de estabilização, cores), simulação e gráfico de x, y1, y2, v1 e v2 no tempo |
 | `modelo.py` | parâmetros (`BASE` do enunciado, `NOVOS` de exemplo, sem droga), as EDOs (`sistema`), R₁ e R₂, equilíbrio analítico (as contas de `notas/` automatizadas), jacobiana e autovalores |
 | `simulacao.py` | `simular()`: parte da infecção, roda sem droga até o critério de estabilização (`CriterioEstabilizacao`) e aplica as fases de tratamento (`Fase`) |
+| `variacao.ipynb` | **variação de parâmetros**: define `VARIACOES = {parâmetro: [valores]}` e roda a simulação completa para cada valor (ou combinação), com os valores no set point e no fim da terapia e o gráfico de cada rodada |
+| `variacao.py` | `variar()`: roda `simular()` para cada combinação; parâmetros de droga (`m1`, `m2`, `n1`, `n2`) entram na terapia, os demais mudam o paciente desde a infecção |
 | `figuras.py` | esquema de cores das variáveis (`CORES_VARIAVEIS`, usado por todos os gráficos) e o gráfico `variaveis()` |
 
 ### Como a simulação funciona
@@ -110,7 +112,8 @@ Com custo de aptidão zero (k2 = k1) a estabilização leva séculos (~120 mil d
 - [x] Simulação com o modelo adotado e os parâmetros do enunciado: infecção → set point → terapia
 - [x] Estabilidade: jacobiana 5×5 e autovalores no equilíbrio (`modelo.py`)
 - [ ] Definir e justificar os valores de exemplo
-- [ ] Variação de parâmetros: taxa de mutação, custo de aptidão e eficácia da droga
+- [x] Framework de variação de parâmetros (`variacao.ipynb`)
+- [ ] Estudar a variação da taxa de mutação, do custo de aptidão e da eficácia da droga
 - [ ] Figuras (2 a 3) e mini-artigo
 - [ ] Tabela de decisões de modelagem, tabela de parâmetros com fontes e declaração de uso de IA
 
@@ -118,7 +121,8 @@ Com custo de aptidão zero (k2 = k1) a estabilização leva séculos (~120 mil d
 
 ```
 pip install -r requirements.txt
-jupyter notebook src/notebook_simulacao.ipynb   # ou abra no VS Code
+jupyter notebook src/notebook_simulacao.ipynb   # simulação (ou abra no VS Code)
+jupyter notebook src/variacao.ipynb             # variação de parâmetros
 python tests/test_modelo.py                     # testes
 ```
 

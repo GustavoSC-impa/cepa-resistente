@@ -116,6 +116,21 @@ def test_protocolo_em_fases_e_continuo():
     assert v1 > v2
 
 
+def test_variacao_separa_paciente_e_droga():
+    from variacao import variar
+    crit = CriterioEstabilizacao(*(1e-2,) * 5)
+    rodadas = variar({"k2": [90, 80], "m1": [0.5, 0.1]}, droga=dict(m1=1.0),
+                     dias=20, criterio=crit)
+    assert len(rodadas) == 4
+    for valores, res in rodadas:
+        p = res.parametros[0]
+        assert p["k2"] == valores["k2"] and p["m1"] == valores["m1"]
+        # k2 muda o paciente desde a infecção; m1 só na terapia
+        p_pre = mod.parametros(k2=valores["k2"])
+        assert np.allclose(res.y_pre[:, -1],
+                           estabilizar(p_pre, crit)[1][:, -1])
+
+
 def test_parametro_desconhecido_da_erro():
     try:
         mod.parametros(eficacia=0.9)

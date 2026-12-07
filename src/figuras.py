@@ -26,7 +26,7 @@ plt.rcParams.update({
 })
 
 
-def variaveis(res, cores=None, log=True, dias_sem_infeccao=30):
+def variaveis(res, cores=None, log=True, dias_sem_infeccao=30, titulo=None):
     """x, y1, y2, v1 e v2 no tempo, num único gráfico.
 
     cores : dicionário {variável: cor}; por padrão, CORES_VARIAVEIS.
@@ -58,5 +58,7 @@ def variaveis(res, cores=None, log=True, dias_sem_infeccao=30):
     ax.set_xlabel("dias desde o início da terapia")
     ax.set_ylabel("por µL")
     ax.legend(frameon=False, ncol=5, loc="upper center", bbox_to_anchor=(0.5, 1.12))
+    if titulo:
+        ax.set_title(titulo, pad=28)
     fig.tight_layout()
     return fig
