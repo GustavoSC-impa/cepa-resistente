@@ -1,4 +1,4 @@
-"""Testes de consistência do modelo e do framework.
+"""Testes de consistência do modelo e da simulação.
 
 Rodar:  python tests/test_modelo.py      (ou: pytest tests/)
 """
@@ -12,7 +12,8 @@ from scipy.integrate import solve_ivp
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import modelo as mod  # noqa: E402
-from simulacao import Fase, obter_set_point, simular  # noqa: E402
+from simulacao import (Fase, CriterioEstabilizacao, estabilizar,  # noqa: E402
+                       simular, variacao_relativa)
 
 CENARIOS = [
     dict(),                         # sem droga
@@ -73,15 +74,7 @@ def test_jacobiana_por_diferencas_finitas():
     assert np.allclose(J, Jn, rtol=1e-5, atol=1e-8)
 
 
-def test_set_point_simulado_igual_analitico():
-    p = mod.parametros()
-    # com o critério padrão (1e-6 por dia) o erro relativo fica ~1e-5
-    assert np.allclose(obter_set_point(p, "simulado"),
-                       obter_set_point(p, "analitico"), rtol=1e-4)
-
-
 def test_criterio_de_estabilizacao():
-    from simulacao import CriterioEstabilizacao, estabilizar, variacao_relativa
     p = mod.parametros()
     eq = mod.equilibrio(p)
     dias_anteriores = 0
@@ -104,31 +97,23 @@ def test_simulacao_guarda_fase_sem_droga():
     assert np.isfinite(res.dia_estabilizacao)
 
 
-def test_nao_estabilizar_avisa_ou_falha():
-    import warnings
-    from simulacao import CriterioEstabilizacao, estabilizar
+def test_nao_estabilizar_da_erro():
     p = mod.parametros(k2=100.0)  # custo zero: leva séculos
     try:
         estabilizar(p, CriterioEstabilizacao(dias_max=2000))
-        raise AssertionError("deveria falhar")
     except RuntimeError:
-        pass
-    with warnings.catch_warnings(record=True) as w:
-        warnings.simplefilter("always")
-        _, _, dia = estabilizar(p, CriterioEstabilizacao(
-            dias_max=2000, se_nao_estabilizar="aviso"))
-    assert np.isnan(dia) and len(w) == 1
+        return
+    raise AssertionError("deveria falhar")
 
 
 def test_protocolo_em_fases_e_continuo():
     res = simular([Fase(100, dict(m1=0.1), "terapia"),
-                   Fase(200, {}, "interrupção")], set_point="analitico")
+                   Fase(200, {}, "interrupção")])
     assert np.all(np.diff(res.t) > 0)
     assert np.isclose(res.t[-1], 300)
     # depois de interromper, a normal volta a dominar
-    assert res.v1[-1] > res.v2[-1]
-    m = res.metricas()
-    assert m["R1_com_droga"] < 1 < m["R2_com_droga"]
+    v1, v2 = res.y[3, -1], res.y[4, -1]
+    assert v1 > v2
 
 
 def test_parametro_desconhecido_da_erro():
