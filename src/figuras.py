@@ -37,7 +37,7 @@ def variaveis(res, cores=None, log=True, dias_sem_infeccao=30, titulo=None):
 
     fig, ax = plt.subplots(figsize=(8, 4.5))
     # total por baixo e mais grossa: aparece onde difere de v1 e de v2
-    ax.plot(t, y[3] + y[4], color=cores["total"], lw=3, alpha=0.5,
+    ax.plot(t, y[3] + y[4], color=cores["total"], lw=4,
             label=ROTULOS_VARIAVEIS["total"], zorder=1)
     for nome, serie in zip(["x", "y1", "y2", "v1", "v2"], y):
         ax.plot(t, serie, color=cores[nome], lw=1.6, label=ROTULOS_VARIAVEIS[nome],
