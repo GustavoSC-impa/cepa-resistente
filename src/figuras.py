@@ -130,7 +130,7 @@ def grade_3d(rodadas, titulo=None):
     ax.legend(handles=legenda, loc="upper left")
     sc = plt.cm.ScalarMappable(norm=escala, cmap="viridis")
     cb = fig.colorbar(sc, ax=ax, shrink=0.6, pad=0.1)
-    cb.set_label("dias até a inversão (sem inversão = cor máxima)")
+    cb.set_label("dias até a inversão")
     if titulo:
         ax.set_title(titulo)
     return fig
@@ -190,7 +190,7 @@ def grade_2d(rodadas, eixo_x, eixo_y, titulo=None):
     ax.legend(handles=legenda, loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2,
               frameon=False)
     cb = fig.colorbar(plt.cm.ScalarMappable(norm=escala, cmap="viridis"), ax=ax)
-    cb.set_label("dias até a inversão (sem inversão = cor máxima)")
+    cb.set_label("dias até a inversão")
     if titulo:
         ax.set_title(titulo, pad=32)
     return fig
