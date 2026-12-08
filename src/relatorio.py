@@ -47,10 +47,14 @@ PERGUNTAS = {
 def valores(res):
     """Dicionário {grandeza: valor} de uma simulação (mesmos nomes de PERGUNTAS)."""
     sp = res.set_point
-    V = res.y[3] + res.y[4]
+    y = res.y.copy()
+    i_elim = fig.indice_eliminacao(res)
+    if i_elim is not None:  # vírus eliminado: abaixo do limiar conta como zero
+        y[1:, i_elim:] = 0.0
+    V = y[3] + y[4]
     V0 = sp[3] + sp[4]
     i_min = int(np.argmin(V))
-    fim = res.y[:, -1]
+    fim = y[:, -1]
     V_fim = fim[3] + fim[4]
 
     R1_sem, R2_sem = mod.numeros_de_reproducao(res.base)
@@ -78,7 +82,7 @@ def valores(res):
         "R1 com droga": R1_com,
         "R2 com droga": R2_com,
 
-        "fração resistente final": fim[4] / V_fim,
+        "fração resistente final": fim[4] / V_fim if V_fim > 0 else np.nan,
         "fração resistente no equilíbrio com droga":
             eq[4] / eq_total if eq_total > 0 else np.nan,
         "equilíbrio com droga é estável":
