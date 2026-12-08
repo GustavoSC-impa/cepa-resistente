@@ -17,6 +17,18 @@ ROTULOS_VARIAVEIS = dict(x="$x$", y1="$y_1$", y2="$y_2$", v1="$v_1$", v2="$v_2$"
                          total="total ($v_1+v_2$)")
 COR_REFERENCIA = "#666666"  # linhas de marcação (infecção, terapia)
 
+# Carga viral total (v1 + v2, vírus/µL) abaixo da qual o vírus é considerado
+# eliminado. Abaixo disso as curvas são cortadas e a inversão não é contada.
+# Para mudar em todo lugar: figuras.LIMIAR_ELIMINACAO = ...
+LIMIAR_ELIMINACAO = 1e-10
+
+
+def indice_eliminacao(res):
+    """Índice (em res.t) em que a carga total cai abaixo do limiar; None se não cair."""
+    i = np.nonzero(res.y[3] + res.y[4] < LIMIAR_ELIMINACAO)[0]
+    return int(i[0]) if len(i) else None
+
+
 def variaveis(res, cores=None, log=True, dias_sem_infeccao=30, titulo=None):
     """x, y1, y2, v1, v2 e a carga viral total (v1 + v2) no tempo, num único gráfico.
 
@@ -27,8 +39,12 @@ def variaveis(res, cores=None, log=True, dias_sem_infeccao=30, titulo=None):
     Linhas tracejadas: infecção e início da terapia (t = 0).
     """
     cores = {**CORES_VARIAVEIS, **(cores or {})}
+    y_terapia = res.y.copy()
+    i_elim = indice_eliminacao(res)
+    if i_elim is not None:  # vírus eliminado: corta y1, y2, v1, v2 a partir daí
+        y_terapia[1:, i_elim:] = np.nan
     t = np.concatenate([res.t_pre, res.t[1:]])
-    y = np.concatenate([res.y_pre, res.y[:, 1:]], axis=1)
+    y = np.concatenate([res.y_pre, y_terapia[:, 1:]], axis=1)
     t_infeccao = res.t_pre[0]
     if dias_sem_infeccao > 0:
         saudavel = np.array([res.y_pre[0, 0], 0, 0, 0, 0])
@@ -44,8 +60,11 @@ def variaveis(res, cores=None, log=True, dias_sem_infeccao=30, titulo=None):
                 zorder=2)
     if log:
         ax.set_yscale("log")
-        finais = y[:, -1][y[:, -1] > 0]  # garante que o valor final de todas apareça
-        ax.set_ylim(bottom=min(1e-4, 0.3 * finais.min()) if len(finais) else 1e-4)
+        if i_elim is not None:  # mostra a queda até o limiar
+            ax.set_ylim(bottom=0.3 * LIMIAR_ELIMINACAO)
+        else:  # garante que o valor final de todas apareça
+            finais = y[:, -1][y[:, -1] > 0]
+            ax.set_ylim(bottom=min(1e-4, 0.3 * finais.min()) if len(finais) else 1e-4)
     ax.axvline(0, color=COR_REFERENCIA, ls="--", lw=1)
     ax.axvline(t_infeccao, color=COR_REFERENCIA, ls="--", lw=1)
     ax.text(t_infeccao, ax.get_ylim()[1], " infecção", ha="left", va="top",
@@ -60,9 +79,25 @@ def variaveis(res, cores=None, log=True, dias_sem_infeccao=30, titulo=None):
 
 
 def dia_da_inversao(res):
-    """Primeiro dia da terapia em que v2 > v1; None se não houver inversão."""
-    i = np.nonzero(res.y[4] > res.y[3])[0]
+    """Primeiro dia da terapia em que v2 > v1, antes de o vírus ser eliminado;
+    None se não houver inversão."""
+    i_elim = indice_eliminacao(res)
+    fim = len(res.t) if i_elim is None else i_elim
+    i = np.nonzero(res.y[4, :fim] > res.y[3, :fim])[0]
     return float(res.t[i[0]]) if len(i) else None
+
+
+def desfecho(res):
+    """Desfecho da terapia: eliminado, resistente ou normal (quem domina no fim)."""
+    if indice_eliminacao(res) is not None:
+        return "eliminado"
+    return "resistente" if res.y[4, -1] > res.y[3, -1] else "normal"
+
+
+# forma de cada desfecho nas grades
+MARCADORES = (("o", "normal", "normal domina"),
+              ("s", "resistente", "resistente domina"),
+              ("X", "eliminado", "vírus eliminado"))
 
 
 def grade_3d(rodadas, titulo=None):
@@ -70,11 +105,12 @@ def grade_3d(rodadas, titulo=None):
 
     Os pontos ficam igualmente espaçados, só nos valores simulados; as marcas
     dos eixos mostram esses valores.
-    Forma: quem domina no fim da terapia (bolinha = normal, quadrado = resistente).
+    Forma: quem domina no fim da terapia (bolinha = normal, quadrado =
+    resistente) ou X se o vírus foi eliminado (carga < LIMIAR_ELIMINACAO).
     Cor (viridis): dias desde o início da terapia até a inversão (v2 > v1), na
     escala do menor ao maior dia de inversão da grade. Sem inversão: cor máxima.
     """
-    J12, J21, CUSTO, DIA, resistente = [], [], [], [], []
+    J12, J21, CUSTO, DIA, FIM = [], [], [], [], []
     for _, res in rodadas:
         p = res.base
         J12.append(p["j12"])
@@ -82,8 +118,8 @@ def grade_3d(rodadas, titulo=None):
         CUSTO.append(100 * (1 - p["k2"] / p["k1"]))
         dia = dia_da_inversao(res)
         DIA.append(np.nan if dia is None else dia)
-        resistente.append(res.y[4, -1] > res.y[3, -1])
-    DIA, resistente = np.array(DIA), np.array(resistente)
+        FIM.append(desfecho(res))
+    DIA, FIM = np.array(DIA), np.array(FIM)
     if np.all(np.isnan(DIA)):
         escala = plt.Normalize(0, 1)
         C = np.ones_like(DIA)
@@ -114,8 +150,8 @@ def grade_3d(rodadas, titulo=None):
             ax.plot([0, n[0] - 1], [j, j], [k, k], color="#777777", lw=1.2, zorder=0)
 
     legenda = []
-    for marcador, filtro, nome in (("o", ~resistente, "normal domina"),
-                                   ("s", resistente, "resistente domina")):
+    for marcador, categoria, nome in MARCADORES:
+        filtro = FIM == categoria
         if filtro.any():
             ax.scatter(X[filtro], Y[filtro], Z[filtro], c=C[filtro],
                        cmap="viridis", norm=escala, marker=marcador, s=120,
@@ -163,7 +199,8 @@ def grade_2d(rodadas, eixo_x, eixo_y, titulo=None, manter=None):
     a droga "m1", "m2", "n1", "n2" (mostrada como eficácia, 1 − m e 1 − n).
 
     Os pontos ficam igualmente espaçados, só nos valores simulados.
-    Forma: quem domina no fim da terapia (bolinha = normal, quadrado = resistente).
+    Forma: quem domina no fim da terapia (bolinha = normal, quadrado =
+    resistente) ou X se o vírus foi eliminado (carga < LIMIAR_ELIMINACAO).
     Cor (viridis): dias desde o início da terapia até a inversão (v2 > v1), na
     escala do menor ao maior dia de inversão da grade. Sem inversão: cor máxima.
     manter: função (valores variados) -> bool; os pontos em que ela dá False
@@ -178,7 +215,7 @@ def grade_2d(rodadas, eixo_x, eixo_y, titulo=None, manter=None):
         VX, VY = VX[ok], VY[ok]
     DIA = np.array([np.nan if (d := dia_da_inversao(res)) is None else d
                     for _, res in rodadas])
-    resistente = np.array([res.y[4, -1] > res.y[3, -1] for _, res in rodadas])
+    FIM = np.array([desfecho(res) for _, res in rodadas])
     if np.all(np.isnan(DIA)):
         escala, C = plt.Normalize(0, 1), np.ones_like(DIA)
     else:
@@ -197,8 +234,8 @@ def grade_2d(rodadas, eixo_x, eixo_y, titulo=None, manter=None):
     ax.set_axisbelow(True)
 
     legenda = []
-    for marcador, filtro, nome in (("o", ~resistente, "normal domina"),
-                                   ("s", resistente, "resistente domina")):
+    for marcador, categoria, nome in MARCADORES:
+        filtro = FIM == categoria
         if filtro.any():
             ax.scatter(X[filtro], Y[filtro], c=C[filtro], cmap="viridis",
                        norm=escala, marker=marcador, s=250, zorder=2)
@@ -208,7 +245,7 @@ def grade_2d(rodadas, eixo_x, eixo_y, titulo=None, manter=None):
     ax.set_ylim(-0.5, len(eixos[1]) - 0.5)
     ax.set_xlabel(ROTULOS_GRADE[eixo_x])
     ax.set_ylabel(ROTULOS_GRADE[eixo_y])
-    ax.legend(handles=legenda, loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2,
+    ax.legend(handles=legenda, loc="lower left", bbox_to_anchor=(0, 1.01), ncol=3,
               frameon=False)
     cb = fig.colorbar(plt.cm.ScalarMappable(norm=escala, cmap="viridis"), ax=ax)
     cb.set_label("dias até a inversão")
