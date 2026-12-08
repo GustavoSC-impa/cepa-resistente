@@ -72,8 +72,8 @@ Cada notebook tem uma célula de **configuração** com todos os parâmetros do 
 | `grades_variacao.ipynb` | todas as grades de variação (mutação, custo de aptidão, eficácia da droga) e um resumo com o número de simulações de cada desfecho por grade |
 | `pergunta_2.ipynb` | pergunta 2: carga total, v1 e v2 no tempo para o cenário de referência e os casos de droga, e tabela comparando as grandezas da pergunta |
 | `simulacoes_drogas.ipynb` | simulação no tempo de cada droga em `CASOS` |
-| `simulacao.ipynb` | uma simulação e o seu relatório (gráfico + tabelas) |
-| `variacao.ipynb` | roda a simulação para cada combinação de `VARIACOES = {parâmetro: [valores]}`; relatório de cada rodada e tabela de comparação |
+| `simulacao.ipynb` | uma simulação e o seu gráfico |
+| `variacao.ipynb` | roda a simulação para cada combinação de `VARIACOES = {parâmetro: [valores]}`; gráfico de cada rodada e tabela de comparação |
 
 Nas grades, cada ponto é uma simulação completa. **Forma:** quem domina no fim da terapia (bolinha = normal, quadrado = resistente) ou X se o vírus foi eliminado. **Cor (viridis):** dias desde o início da terapia até a inversão (v2 passa v1), na escala do menor ao maior dia da grade; sem inversão, cor máxima. Os pontos ficam igualmente espaçados, só nos valores simulados.
 
@@ -84,7 +84,7 @@ Nas grades, cada ponto é uma simulação completa. **Forma:** quem domina no fi
 | `modelo.py` | parâmetros do enunciado (`BASE`) e sem droga, as EDOs (`sistema`), R₁ e R₂, equilíbrio analítico (as contas de `notas/` automatizadas), jacobiana e autovalores |
 | `simulacao.py` | `simular()`: parte da infecção, roda sem droga até o critério de estabilização (`CriterioEstabilizacao`) e então roda a terapia; desfecho da terapia: `LIMIAR_ELIMINACAO`, `desfecho()`, `dia_da_inversao()` |
 | `variacao.py` | `variar()`: roda `simular()` para cada combinação; parâmetros de droga (`m1`, `m2`, `n1`, `n2`) entram na terapia, os demais mudam o paciente desde a infecção |
-| `relatorio.py` | `relatorio()`: gráfico, tabela com todos os parâmetros (sem droga e na terapia) e tabela de valores pelas 4 perguntas; `tabela()`; `comparar()` junta rodadas numa tabela |
+| `relatorio.py` | `relatorio()`: gráfico de uma simulação; `tabela()`: valores de uma simulação pelas 4 perguntas; `comparar()`: os mesmos valores para várias rodadas, uma linha por rodada |
 | `figuras.py` | esquema de cores das variáveis (`CORES_VARIAVEIS`), gráfico no tempo `variaveis()` e as grades `grade_2d()` e `grade_3d()` |
 
 ### Como a simulação funciona
@@ -109,9 +109,7 @@ relatorio(res)
 
 Com custo de aptidão zero (k2 = k1) a estabilização leva séculos (~120 mil dias com tolerância 1e-6); nesse caso a simulação dá erro ao atingir `dias_max`.
 
-### Relatório (`relatorio.py`)
-
-Gráfico, tabela com todos os parâmetros do modelo (sem droga e na terapia) e tabela de valores:
+### Valores (`relatorio.tabela` e `relatorio.comparar`)
 
 | Pergunta | Grandezas na tabela |
 |---|---|

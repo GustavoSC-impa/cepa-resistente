@@ -1,7 +1,8 @@
-"""Saída padronizada: gráfico + parâmetros + tabela de valores pelas perguntas.
+"""Saída padronizada: gráfico de uma simulação e valores pelas perguntas.
 
-    from relatorio import relatorio, comparar
-    relatorio(res)          # gráfico + parâmetros + valores de uma simulação
+    from relatorio import relatorio, tabela, comparar
+    relatorio(res)          # gráfico de uma simulação
+    tabela(res)             # valores de uma simulação, pelas 4 perguntas
     comparar(rodadas)       # uma linha por rodada (variacao.py)
 """
 
@@ -99,37 +100,10 @@ def tabela(res):
     return df.set_index(["pergunta", "grandeza"])
 
 
-def tabela_parametros(res):
-    """Todos os parâmetros do modelo: sem droga e na terapia."""
-    df = pd.DataFrame({"sem droga": res.base, "terapia": res.terapia})
-    df.index.name = "parâmetro"
-    return df
-
-
-def _formatar(x):
-    if isinstance(x, (bool, np.bool_)):
-        return "sim" if x else "não"
-    if isinstance(x, (float, np.floating)) and np.isnan(x):
-        return "—"
-    return f"{x:.4g}"
-
-
-def _mostrar(df):
-    try:
-        from IPython.display import display
-        display(df.style.format(_formatar))
-    except ImportError:
-        print(df.map(_formatar).to_string())
-
-
 def relatorio(res, titulo=None):
-    """Mostra o gráfico, a tabela de parâmetros e a de valores; devolve a de valores."""
+    """Mostra o gráfico das variáveis (x, y1, y2, v1, v2 e carga total)."""
     fig.variaveis(res, titulo=titulo)
     plt.show()
-    _mostrar(tabela_parametros(res))
-    df = tabela(res)
-    _mostrar(df)
-    return df
 
 
 def comparar(rodadas):
