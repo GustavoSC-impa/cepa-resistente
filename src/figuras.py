@@ -99,28 +99,28 @@ def grade_3d(rodadas, titulo=None):
         rotulos.append([formato.format(v) for v in unicos])
     X, Y, Z = posicoes
 
-    fig = plt.figure(figsize=(8, 7))
+    fig = plt.figure(figsize=(12, 10))
     ax = fig.add_subplot(projection="3d")
     # linhas finas ligando os pontos da grade
     n = [len(r) for r in rotulos]
     for i in range(n[0]):
         for j in range(n[1]):
-            ax.plot([i, i], [j, j], [0, n[2] - 1], color="#bbbbbb", lw=0.6, zorder=0)
+            ax.plot([i, i], [j, j], [0, n[2] - 1], color="#777777", lw=1.2, zorder=0)
     for i in range(n[0]):
         for k in range(n[2]):
-            ax.plot([i, i], [0, n[1] - 1], [k, k], color="#bbbbbb", lw=0.6, zorder=0)
+            ax.plot([i, i], [0, n[1] - 1], [k, k], color="#777777", lw=1.2, zorder=0)
     for j in range(n[1]):
         for k in range(n[2]):
-            ax.plot([0, n[0] - 1], [j, j], [k, k], color="#bbbbbb", lw=0.6, zorder=0)
+            ax.plot([0, n[0] - 1], [j, j], [k, k], color="#777777", lw=1.2, zorder=0)
 
     legenda = []
     for marcador, filtro, nome in (("o", ~resistente, "normal domina"),
                                    ("s", resistente, "resistente domina")):
         if filtro.any():
             ax.scatter(X[filtro], Y[filtro], Z[filtro], c=C[filtro],
-                       cmap="viridis", norm=escala, marker=marcador, s=60,
+                       cmap="viridis", norm=escala, marker=marcador, s=120,
                        depthshade=False)
-        legenda.append(plt.Line2D([], [], ls="", marker=marcador, ms=8,
+        legenda.append(plt.Line2D([], [], ls="", marker=marcador, ms=10,
                                   color="gray", label=nome))
     for eixo, r in zip((ax.xaxis, ax.yaxis, ax.zaxis), rotulos):
         eixo.set_ticks(range(len(r)), labels=r)
