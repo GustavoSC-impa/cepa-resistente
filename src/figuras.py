@@ -134,3 +134,63 @@ def grade_3d(rodadas, titulo=None):
     if titulo:
         ax.set_title(titulo)
     return fig
+
+
+ROTULOS_GRADE = dict(j12="$j_{12}$ (1/dia)", j21="$j_{21}$ (1/dia)",
+                     custo="custo de aptidão (%)")
+
+
+def _valor_grade(res, nome):
+    p = res.base
+    return 100 * (1 - p["k2"] / p["k1"]) if nome == "custo" else p[nome]
+
+
+def grade_2d(rodadas, eixo_x, eixo_y, titulo=None):
+    """Grade 2D de dois parâmetros ("j12", "j21" ou "custo" = 1 − k2/k1, em %).
+
+    Os pontos ficam igualmente espaçados, só nos valores simulados.
+    Forma: quem domina no fim da terapia (bolinha = normal, quadrado = resistente).
+    Cor (viridis): dias desde o início da terapia até a inversão (v2 > v1), na
+    escala do menor ao maior dia de inversão da grade. Sem inversão: cor máxima.
+    """
+    VX = np.array([_valor_grade(res, eixo_x) for _, res in rodadas])
+    VY = np.array([_valor_grade(res, eixo_y) for _, res in rodadas])
+    DIA = np.array([np.nan if (d := dia_da_inversao(res)) is None else d
+                    for _, res in rodadas])
+    resistente = np.array([res.y[4, -1] > res.y[3, -1] for _, res in rodadas])
+    if np.all(np.isnan(DIA)):
+        escala, C = plt.Normalize(0, 1), np.ones_like(DIA)
+    else:
+        escala = plt.Normalize(np.nanmin(DIA), np.nanmax(DIA))
+        C = np.where(np.isnan(DIA), np.nanmax(DIA), DIA)
+
+    fig, ax = plt.subplots(figsize=(8, 6.5))
+    posicoes = []
+    for eixo, valores, nome in ((ax.xaxis, VX, eixo_x), (ax.yaxis, VY, eixo_y)):
+        unicos = np.unique(valores)
+        posicoes.append(np.searchsorted(unicos, valores))
+        formato = "{:.0f}" if nome == "custo" else "{:.0e}"
+        eixo.set_ticks(range(len(unicos)), labels=[formato.format(v) for v in unicos])
+    X, Y = posicoes
+    ax.grid(True, color="#777777", lw=1.2, zorder=0)
+    ax.set_axisbelow(True)
+
+    legenda = []
+    for marcador, filtro, nome in (("o", ~resistente, "normal domina"),
+                                   ("s", resistente, "resistente domina")):
+        if filtro.any():
+            ax.scatter(X[filtro], Y[filtro], c=C[filtro], cmap="viridis",
+                       norm=escala, marker=marcador, s=250, zorder=2)
+        legenda.append(plt.Line2D([], [], ls="", marker=marcador, ms=10,
+                                  color="gray", label=nome))
+    ax.set_xlim(-0.5, X.max() + 0.5)
+    ax.set_ylim(-0.5, Y.max() + 0.5)
+    ax.set_xlabel(ROTULOS_GRADE[eixo_x])
+    ax.set_ylabel(ROTULOS_GRADE[eixo_y])
+    ax.legend(handles=legenda, loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2,
+              frameon=False)
+    cb = fig.colorbar(plt.cm.ScalarMappable(norm=escala, cmap="viridis"), ax=ax)
+    cb.set_label("dias até a inversão (sem inversão = cor máxima)")
+    if titulo:
+        ax.set_title(titulo, pad=32)
+    return fig
