@@ -75,6 +75,7 @@ Cada notebook tem uma célula de **configuração** com todos os parâmetros do 
 | `grade_2d.ipynb` | grades 2D: j12 × j21, j12 × custo de aptidão e eficácia da droga m1 × m2 (só casos com m2 > m1) |
 | `grade_3d.ipynb` | grade 3D: j12 × j21 × custo de aptidão |
 | `simulacoes_drogas.ipynb` | simulação no tempo de cada droga em `CASOS` |
+| `pergunta_2.ipynb` | pergunta 2: carga total, v1 e v2 no tempo para o cenário de referência e os casos de droga, e tabela comparando as grandezas da pergunta |
 | `respostas.ipynb` | gráficos e tabelas organizados na ordem das 4 perguntas do enunciado |
 
 Nas grades, cada ponto é uma simulação completa. **Forma:** quem domina no fim da terapia (bolinha = normal, quadrado = resistente) ou X se o vírus foi eliminado. **Cor (viridis):** dias desde o início da terapia até a inversão (v2 passa v1), na escala do menor ao maior dia da grade; sem inversão, cor máxima. Os pontos ficam igualmente espaçados, só nos valores simulados.
