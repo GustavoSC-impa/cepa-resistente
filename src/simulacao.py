@@ -11,6 +11,9 @@ droga fica em Resultado.t_pre / Resultado.y_pre, com tempos negativos
 Critério de estabilização (CriterioEstabilizacao): a variação relativa de cada
 variável, |dX/dt| / X (por dia), tem de ficar abaixo da tolerância daquela
 variável durante uma janela contínua de dias.
+
+Desfecho da terapia: vírus eliminado (carga total < LIMIAR_ELIMINACAO), ou
+quem domina no fim (desfecho); dia em que v2 passa v1 (dia_da_inversao).
 """
 
 from dataclasses import dataclass
@@ -25,6 +28,11 @@ import modelo as mod
 ESTADO_INICIAL = (1000.0, 0.0, 0.0, 1e-3, 0.0)
 
 OPCOES_INTEGRADOR = dict(method="LSODA", rtol=1e-10, atol=1e-14)
+
+# Carga viral total (v1 + v2, vírus/µL) abaixo da qual o vírus é considerado
+# eliminado. Abaixo disso as curvas são cortadas e a inversão não é contada.
+# Para mudar em todo lugar: simulacao.LIMIAR_ELIMINACAO = ...
+LIMIAR_ELIMINACAO = 1e-10
 
 
 @dataclass
@@ -140,3 +148,28 @@ def simular(droga, dias, base=None, pontos=2000, criterio=None):
     t, y = integrar(p_terapia, sp, dias, pontos)
     return Resultado(t=t, y=y, t_pre=t_pre, y_pre=y_pre, set_point=sp,
                      dia_estabilizacao=dia_est, base=p_base, terapia=p_terapia)
+
+
+# ---------------------------------------------- desfecho da terapia
+
+
+def indice_eliminacao(res):
+    """Índice (em res.t) em que a carga total cai abaixo do limiar; None se não cair."""
+    i = np.nonzero(res.y[3] + res.y[4] < LIMIAR_ELIMINACAO)[0]
+    return int(i[0]) if len(i) else None
+
+
+def dia_da_inversao(res):
+    """Primeiro dia da terapia em que v2 > v1, antes de o vírus ser eliminado;
+    None se não houver inversão."""
+    i_elim = indice_eliminacao(res)
+    fim = len(res.t) if i_elim is None else i_elim
+    i = np.nonzero(res.y[4, :fim] > res.y[3, :fim])[0]
+    return float(res.t[i[0]]) if len(i) else None
+
+
+def desfecho(res):
+    """Desfecho da terapia: eliminado, resistente ou normal (quem domina no fim)."""
+    if indice_eliminacao(res) is not None:
+        return "eliminado"
+    return "resistente" if res.y[4, -1] > res.y[3, -1] else "normal"

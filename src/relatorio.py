@@ -11,6 +11,7 @@ import pandas as pd
 
 import figuras as fig
 import modelo as mod
+import simulacao as sim
 
 # grandezas de cada pergunta do enunciado, na ordem do relatório
 PERGUNTAS = {
@@ -48,7 +49,7 @@ def valores(res):
     """Dicionário {grandeza: valor} de uma simulação (mesmos nomes de PERGUNTAS)."""
     sp = res.set_point
     y = res.y.copy()
-    i_elim = fig.indice_eliminacao(res)
+    i_elim = sim.indice_eliminacao(res)
     if i_elim is not None:  # vírus eliminado: abaixo do limiar conta como zero
         y[1:, i_elim:] = 0.0
     V = y[3] + y[4]

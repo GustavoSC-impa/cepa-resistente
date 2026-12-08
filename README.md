@@ -59,29 +59,47 @@ Faixas de referência do enunciado: mutação 10⁻⁵ a 10⁻⁴ por evento de 
 | `notas/` | contas à mão: diagrama/equações (`viruuuss.jpg`) e equilíbrios (`Estabilidade*.jpg`) |
 | `legado/` | primeira implementação em Python (odeint), **sem alterações** — duas versões com parâmetros diferentes |
 | `rascunhos/` | roteiro do artigo (`.docx`) e planilha comparando parâmetros e equilíbrios |
-| `src/` | código atual (abaixo) |
+| `src/` | módulos Python do modelo, da simulação e dos gráficos (abaixo) |
+| `notebooks/` | notebooks que rodam as simulações e produzem as figuras (abaixo) |
 
-## Código (`src/`)
+## Código
+
+### Notebooks (`notebooks/`)
+
+Cada notebook tem uma célula de **configuração** com todos os parâmetros do modelo (`PARAMETROS`), a droga (`DROGA` ou `CASOS`), a duração da terapia, o limiar de eliminação, o critério de estabilização e as cores.
+
+| Notebook | O que faz |
+|---|---|
+| `simulacao.ipynb` | uma simulação e o seu relatório (gráfico + tabelas) |
+| `variacao.ipynb` | roda a simulação para cada combinação de `VARIACOES = {parâmetro: [valores]}`; relatório de cada rodada e tabela de comparação |
+| `grade_2d.ipynb` | grades 2D: j12 × j21, j12 × custo de aptidão e eficácia da droga m1 × m2 (só casos com m2 > m1) |
+| `grade_3d.ipynb` | grade 3D: j12 × j21 × custo de aptidão |
+| `simulacoes_drogas.ipynb` | simulação no tempo de cada droga em `CASOS` |
+| `respostas.ipynb` | gráficos e tabelas organizados na ordem das 4 perguntas do enunciado |
+
+Nas grades, cada ponto é uma simulação completa. **Forma:** quem domina no fim da terapia (bolinha = normal, quadrado = resistente) ou X se o vírus foi eliminado. **Cor (viridis):** dias desde o início da terapia até a inversão (v2 passa v1), na escala do menor ao maior dia da grade; sem inversão, cor máxima. Os pontos ficam igualmente espaçados, só nos valores simulados.
+
+### Módulos (`src/`)
 
 | Arquivo | O que faz |
 |---|---|
-| `notebook_simulacao.ipynb` | **ponto de entrada**: configuração (todos os parâmetros do modelo em `PARAMETROS` e `DROGA`, critério de estabilização, cores), simulação e relatório |
 | `modelo.py` | parâmetros do enunciado (`BASE`) e sem droga, as EDOs (`sistema`), R₁ e R₂, equilíbrio analítico (as contas de `notas/` automatizadas), jacobiana e autovalores |
-| `simulacao.py` | `simular()`: parte da infecção, roda sem droga até o critério de estabilização (`CriterioEstabilizacao`) e então roda a terapia |
-| `variacao.ipynb` | **variação de parâmetros**: define `VARIACOES = {parâmetro: [valores]}` e roda a simulação completa para cada valor (ou combinação), com o relatório de cada rodada e uma tabela de comparação (uma linha por rodada) |
+| `simulacao.py` | `simular()`: parte da infecção, roda sem droga até o critério de estabilização (`CriterioEstabilizacao`) e então roda a terapia; desfecho da terapia: `LIMIAR_ELIMINACAO`, `desfecho()`, `dia_da_inversao()` |
 | `variacao.py` | `variar()`: roda `simular()` para cada combinação; parâmetros de droga (`m1`, `m2`, `n1`, `n2`) entram na terapia, os demais mudam o paciente desde a infecção |
-| `relatorio.py` | saída padronizada: `relatorio()` mostra o gráfico, uma tabela com todos os parâmetros (sem droga e na terapia) e uma tabela de valores organizada pelas 4 perguntas do enunciado; `comparar()` junta as rodadas da variação numa tabela |
-| `figuras.py` | esquema de cores das variáveis (`CORES_VARIAVEIS`, usado por todos os gráficos) e o gráfico `variaveis()` (x, y1, y2, v1, v2 e carga total) |
+| `relatorio.py` | `relatorio()`: gráfico, tabela com todos os parâmetros (sem droga e na terapia) e tabela de valores pelas 4 perguntas; `tabela()`; `comparar()` junta rodadas numa tabela |
+| `figuras.py` | esquema de cores das variáveis (`CORES_VARIAVEIS`), gráfico no tempo `variaveis()` e as grades `grade_2d()` e `grade_3d()` |
 
 ### Como a simulação funciona
 
 1. **Infecção:** condição inicial do enunciado — x = 1000, y1 = y2 = 0, v1 = 10⁻³, v2 = 0 (a resistente surge só por mutação).
 2. **Sem droga até estabilizar:** integra (SciPy `solve_ivp`, LSODA) até a variação relativa |dX/dt|/X de **cada** variável ficar abaixo da sua tolerância (`var_x`, `var_y1`, `var_y2`, `var_v1`, `var_v2`) durante `janela_dias` seguidos. A janela evita parar num instante em que uma derivada passa por zero durante as oscilações.
 3. **Terapia:** a partir do set point, roda `dias` com os parâmetros da droga (`m1`, `m2`, `n1`, `n2`).
+4. **Eliminação:** se a carga total (v1 + v2) cair abaixo de `LIMIAR_ELIMINACAO` (10⁻¹⁰ vírus/µL), o vírus é considerado eliminado: as curvas são cortadas no gráfico, a inversão depois disso não conta e os valores finais da tabela valem 0. Abaixo disso o integrador só produz ruído numérico.
 
 No resultado, t = 0 é o início da terapia; a fase sem droga fica em `t_pre`/`y_pre` (tempos negativos).
 
 ```python
+import sys; sys.path.insert(0, "src")   # a partir da raiz do repositório
 from simulacao import simular, CriterioEstabilizacao
 from relatorio import relatorio
 
@@ -104,18 +122,17 @@ Gráfico, tabela com todos os parâmetros do modelo (sem droga e na terapia) e t
 | 3. número de reprodução | R1 e R2 sem e com droga |
 | 4. coexistência | fração resistente final; fração resistente no equilíbrio com droga; estabilidade desse equilíbrio |
 
-"Final" é o fim da terapia simulada.
+"Final" é o fim da terapia simulada (0 se o vírus foi eliminado).
 
-**Valores a definir pelo grupo** (exemplos na célula de configuração dos notebooks): `k2`, `j12`, `j21`, o cenário de droga (`m1`, `m2`, `n1`, `n2`), as tolerâncias do critério.
+**Valores a definir pelo grupo** (exemplos na célula de configuração dos notebooks): `k2`, `j12`, `j21`, o cenário de droga (`m1`, `m2`, `n1`, `n2`), as tolerâncias do critério, o limiar de eliminação e os valores das grades.
 
 ## Como rodar
 
 ```
 pip install -r requirements.txt
-jupyter notebook src/notebook_simulacao.ipynb   # simulação (ou abra no VS Code)
-jupyter notebook src/variacao.ipynb             # variação de parâmetros
+jupyter notebook notebooks/                     # ou abra os notebooks no VS Code
 ```
 
-Ao mudar algum `.py` de `src/` com o notebook aberto, reinicie o kernel antes de rodar.
+Os notebooks importam os módulos de `../src/`. Ao mudar algum `.py` de `src/` com o notebook aberto, reinicie o kernel antes de rodar.
 
 Software: Python 3, NumPy, SciPy (`solve_ivp`, método LSODA, rtol = 1e-10) e Matplotlib.
