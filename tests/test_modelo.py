@@ -132,7 +132,7 @@ def test_variacao_separa_paciente_e_droga():
 
 
 def test_relatorio_valores_consistentes():
-    from relatorio import PERGUNTAS, Limiares, tabela, valores
+    from relatorio import PERGUNTAS, Limiares, tabela, tabela_parametros, valores
     crit = CriterioEstabilizacao(*(1e-2,) * 5)
     res = simular(Fase(400, dict(m1=0.1)), criterio=crit)
     v = valores(res, Limiares())
@@ -143,6 +143,9 @@ def test_relatorio_valores_consistentes():
     assert np.isclose(v["R1 com droga"], 0.5) and np.isclose(v["R1 sem droga"], 5)
     assert v["dia da carga mínima"] < v["dia do rebote"]
     assert not v["sucesso (carga final < limite de detecção)"]
+    tp = tabela_parametros(res)
+    assert set(tp.index) == set(mod.parametros())
+    assert tp.loc["m1"].tolist() == [1.0, 0.1]
 
 
 def test_parametro_desconhecido_da_erro():

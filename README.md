@@ -76,12 +76,12 @@ Os notebooks em `legado/` têm erros de transcrição dessas fórmulas na célul
 
 | Arquivo | O que faz |
 |---|---|
-| `notebook_simulacao.ipynb` | **ponto de entrada**: configuração (paciente, droga, critério de estabilização, cores, limiares), simulação e relatório |
+| `notebook_simulacao.ipynb` | **ponto de entrada**: configuração (todos os parâmetros do modelo em `PARAMETROS` e `DROGA`, critério de estabilização, cores, limiares), simulação e relatório |
 | `modelo.py` | parâmetros (`BASE` do enunciado, `NOVOS` de exemplo, sem droga), as EDOs (`sistema`), R₁ e R₂, equilíbrio analítico (as contas de `notas/` automatizadas), jacobiana e autovalores |
 | `simulacao.py` | `simular()`: parte da infecção, roda sem droga até o critério de estabilização (`CriterioEstabilizacao`) e aplica as fases de tratamento (`Fase`) |
 | `variacao.ipynb` | **variação de parâmetros**: define `VARIACOES = {parâmetro: [valores]}` e roda a simulação completa para cada valor (ou combinação), com o relatório de cada rodada e uma tabela de comparação (uma linha por rodada) |
 | `variacao.py` | `variar()`: roda `simular()` para cada combinação; parâmetros de droga (`m1`, `m2`, `n1`, `n2`) entram na terapia, os demais mudam o paciente desde a infecção |
-| `relatorio.py` | saída padronizada: `relatorio()` mostra o gráfico e uma tabela de valores organizada pelas 4 perguntas do enunciado; `comparar()` junta as rodadas da variação numa tabela; `Limiares` define sucesso, rebote e coexistência |
+| `relatorio.py` | saída padronizada: `relatorio()` mostra o gráfico, uma tabela com todos os parâmetros (sem droga e na terapia) e uma tabela de valores organizada pelas 4 perguntas do enunciado; `comparar()` junta as rodadas da variação numa tabela; `Limiares` define sucesso, rebote e coexistência |
 | `figuras.py` | esquema de cores das variáveis (`CORES_VARIAVEIS`, usado por todos os gráficos) e o gráfico `variaveis()` (x, y1, y2, v1, v2 e carga total) |
 
 ### Como a simulação funciona
@@ -106,6 +106,8 @@ Com custo de aptidão zero (k2 = k1) a estabilização leva séculos (~120 mil d
 
 ### Relatório (`relatorio.py`)
 
+Gráfico, tabela com todos os parâmetros do modelo (coluna "sem droga" e uma coluna por fase do tratamento) e tabela de valores:
+
 | Pergunta | Grandezas na tabela |
 |---|---|
 | 1. resistente antes da terapia | dias até estabilizar; y2 e v2 no set point; fração resistente no set point |
@@ -115,7 +117,7 @@ Com custo de aptidão zero (k2 = k1) a estabilização leva séculos (~120 mil d
 
 Definições (`Limiares`, escolhas do grupo): **sucesso** = carga total final abaixo de `limite_deteccao`; **rebote** = depois do mínimo, a carga volta a ≥ `rebote` × carga do set point; **coexistência** = a variante minoritária é ≥ `coexistencia` da carga total no fim. "Final" é o fim da terapia simulada; R e equilíbrio com droga usam os parâmetros da primeira fase.
 
-**Valores a definir pelo grupo** (exemplos no código): `k2`, `j12`, `j21` (`NOVOS` em `modelo.py`), o cenário de droga, as tolerâncias do critério e os limiares do relatório (célula de configuração dos notebooks).
+**Valores a definir pelo grupo** (exemplos na célula de configuração dos notebooks): `k2`, `j12`, `j21`, o cenário de droga (`m1`, `m2`, `n1`, `n2`), as tolerâncias do critério e os limiares do relatório (célula de configuração dos notebooks).
 
 ## Estado e próximos passos
 

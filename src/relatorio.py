@@ -2,7 +2,7 @@
 
     from relatorio import Limiares, relatorio, comparar
     lim = Limiares(limite_deteccao=0.05, rebote=0.1, coexistencia=0.01)
-    relatorio(res, lim)                 # gráfico + tabela de uma simulação
+    relatorio(res, lim)                 # gráfico + parâmetros + valores
     comparar(rodadas, lim)              # uma linha por rodada (variacao.py)
 
 Os limiares definem "sucesso", "rebote" e "coexistência"; são escolhas do
@@ -133,6 +133,16 @@ def valores(res, limiares=None):
     }
 
 
+def tabela_parametros(res):
+    """Todos os parâmetros do modelo: sem droga e em cada fase do tratamento."""
+    colunas = {"sem droga": res.base}
+    for i, (fase, p) in enumerate(zip(res.fases, res.parametros)):
+        colunas[fase.nome or f"fase {i + 1}"] = p
+    df = pd.DataFrame(colunas)
+    df.index.name = "parâmetro"
+    return df
+
+
 def tabela(res, limiares=None):
     """Tabela (pergunta, grandeza) -> valor de uma simulação."""
     v = valores(res, limiares)
@@ -149,16 +159,21 @@ def _formatar(x):
     return f"{x:.4g}"
 
 
-def relatorio(res, limiares=None, titulo=None):
-    """Mostra o gráfico das variáveis e a tabela de valores; devolve a tabela."""
-    fig.variaveis(res, titulo=titulo)
-    plt.show()
-    df = tabela(res, limiares)
+def _mostrar(df):
     try:
         from IPython.display import display
         display(df.style.format(_formatar))
     except ImportError:
         print(df.map(_formatar).to_string())
+
+
+def relatorio(res, limiares=None, titulo=None):
+    """Mostra o gráfico, a tabela de parâmetros e a de valores; devolve a de valores."""
+    fig.variaveis(res, titulo=titulo)
+    plt.show()
+    _mostrar(tabela_parametros(res))
+    df = tabela(res, limiares)
+    _mostrar(df)
     return df
 
 
