@@ -101,6 +101,18 @@ def grade_3d(rodadas, titulo=None):
 
     fig = plt.figure(figsize=(8, 7))
     ax = fig.add_subplot(projection="3d")
+    # linhas finas ligando os pontos da grade
+    n = [len(r) for r in rotulos]
+    for i in range(n[0]):
+        for j in range(n[1]):
+            ax.plot([i, i], [j, j], [0, n[2] - 1], color="#bbbbbb", lw=0.6, zorder=0)
+    for i in range(n[0]):
+        for k in range(n[2]):
+            ax.plot([i, i], [0, n[1] - 1], [k, k], color="#bbbbbb", lw=0.6, zorder=0)
+    for j in range(n[1]):
+        for k in range(n[2]):
+            ax.plot([0, n[0] - 1], [j, j], [k, k], color="#bbbbbb", lw=0.6, zorder=0)
+
     legenda = []
     for marcador, filtro, nome in (("o", ~resistente, "normal domina"),
                                    ("s", resistente, "resistente domina")):
