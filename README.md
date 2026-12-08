@@ -74,6 +74,7 @@ Cada notebook tem uma célula de **configuração** com todos os parâmetros do 
 | `variacao.ipynb` | roda a simulação para cada combinação de `VARIACOES = {parâmetro: [valores]}`; relatório de cada rodada e tabela de comparação |
 | `grade_2d.ipynb` | grades 2D: j12 × j21, j12 × custo de aptidão e eficácia da droga m1 × m2 (só casos com m2 > m1) |
 | `grade_3d.ipynb` | grade 3D: j12 × j21 × custo de aptidão |
+| `grades_variacao.ipynb` | todas as grades de variação (mutação, custo de aptidão, eficácia da droga) e um resumo com o número de simulações de cada desfecho por grade |
 | `simulacoes_drogas.ipynb` | simulação no tempo de cada droga em `CASOS` |
 | `pergunta_2.ipynb` | pergunta 2: carga total, v1 e v2 no tempo para o cenário de referência e os casos de droga, e tabela comparando as grandezas da pergunta |
 | `respostas.ipynb` | gráficos e tabelas organizados na ordem das 4 perguntas do enunciado |
