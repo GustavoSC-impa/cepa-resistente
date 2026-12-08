@@ -65,26 +65,42 @@ def dia_da_inversao(res):
     return float(res.t[i[0]]) if len(i) else None
 
 
-def grade_3d(rodadas, dias_terapia, titulo=None):
-    """Grade 3D: x = j12, y = j21 (escala log), z = custo de aptidão (1 − k2/k1).
+def grade_3d(rodadas, titulo=None):
+    """Grade 3D: x = j12, y = j21, z = custo de aptidão (1 − k2/k1).
 
+    Os pontos ficam igualmente espaçados, só nos valores simulados; as marcas
+    dos eixos mostram esses valores.
     Forma: quem domina no fim da terapia (bolinha = normal, quadrado = resistente).
-    Cor (viridis): dias desde o início da terapia até a inversão (v2 > v1).
-    Sem inversão: cor máxima, fixada em `dias_terapia` (a duração da terapia).
+    Cor (viridis): dias desde o início da terapia até a inversão (v2 > v1), na
+    escala do menor ao maior dia de inversão da grade. Sem inversão: cor máxima.
     """
-    pontos = []
+    J12, J21, CUSTO, DIA, resistente = [], [], [], [], []
     for _, res in rodadas:
         p = res.base
+        J12.append(p["j12"])
+        J21.append(p["j21"])
+        CUSTO.append(100 * (1 - p["k2"] / p["k1"]))
         dia = dia_da_inversao(res)
-        pontos.append((np.log10(p["j12"]), np.log10(p["j21"]),
-                       100 * (1 - p["k2"] / p["k1"]),
-                       dias_terapia if dia is None else dia,
-                       res.y[4, -1] > res.y[3, -1]))
-    X, Y, Z, C, resistente = (np.array(c) for c in zip(*pontos))
+        DIA.append(np.nan if dia is None else dia)
+        resistente.append(res.y[4, -1] > res.y[3, -1])
+    DIA, resistente = np.array(DIA), np.array(resistente)
+    if np.all(np.isnan(DIA)):
+        escala = plt.Normalize(0, 1)
+        C = np.ones_like(DIA)
+    else:
+        escala = plt.Normalize(np.nanmin(DIA), np.nanmax(DIA))
+        C = np.where(np.isnan(DIA), np.nanmax(DIA), DIA)
+
+    # posição = índice do valor na grade (pontos igualmente espaçados)
+    posicoes, rotulos = [], []
+    for valores, formato in ((J12, "{:.0e}"), (J21, "{:.0e}"), (CUSTO, "{:.0f}")):
+        unicos = np.unique(valores)
+        posicoes.append(np.searchsorted(unicos, valores))
+        rotulos.append([formato.format(v) for v in unicos])
+    X, Y, Z = posicoes
 
     fig = plt.figure(figsize=(8, 7))
     ax = fig.add_subplot(projection="3d")
-    escala = plt.Normalize(0, dias_terapia)
     legenda = []
     for marcador, filtro, nome in (("o", ~resistente, "normal domina"),
                                    ("s", resistente, "resistente domina")):
@@ -94,17 +110,15 @@ def grade_3d(rodadas, dias_terapia, titulo=None):
                        depthshade=False)
         legenda.append(plt.Line2D([], [], ls="", marker=marcador, ms=8,
                                   color="gray", label=nome))
-    for eixo, valores in ((ax.xaxis, X), (ax.yaxis, Y)):
-        marcas = np.unique(valores)
-        eixo.set_ticks(marcas, labels=[f"{10 ** m:.0e}" for m in marcas])
-    ax.set_zticks(np.unique(Z))
-    ax.set_xlabel("$j_{12}$ (1/dia, escala log)", labelpad=10)
-    ax.set_ylabel("$j_{21}$ (1/dia, escala log)", labelpad=10)
+    for eixo, r in zip((ax.xaxis, ax.yaxis, ax.zaxis), rotulos):
+        eixo.set_ticks(range(len(r)), labels=r)
+    ax.set_xlabel("$j_{12}$ (1/dia)", labelpad=10)
+    ax.set_ylabel("$j_{21}$ (1/dia)", labelpad=10)
     ax.set_zlabel("custo de aptidão (%)")
     ax.legend(handles=legenda, loc="upper left")
     sc = plt.cm.ScalarMappable(norm=escala, cmap="viridis")
     cb = fig.colorbar(sc, ax=ax, shrink=0.6, pad=0.1)
-    cb.set_label(f"dias até a inversão (sem inversão = {dias_terapia:g})")
+    cb.set_label("dias até a inversão (sem inversão = cor máxima)")
     if titulo:
         ax.set_title(titulo)
     return fig
