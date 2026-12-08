@@ -2,8 +2,6 @@
 
 Projeto em grupo da disciplina TED Modelagem (Prof.ª Nara Bobko): estender o modelo básico de dinâmica viral do HIV para incluir uma variante resistente à droga, a mutação entre as variantes e o efeito da terapia. Enunciado completo em [`enunciado/`](enunciado/).
 
-> **Repositório privado.** O enunciado proíbe trocar modelos, códigos ou resultados com outras equipes (sigilo de pesquisa).
-
 ## Modelo básico (ponto de partida)
 
 ```
@@ -12,7 +10,7 @@ y' = β·x·v − a·y
 v' = k·y − u·v
 ```
 
-x = células CD4+ não infectadas, y = células infectadas, v = vírus livre (por µL de sangue).
+x = células T CD4+ não infectadas, y = células infectadas, v = vírus livre (por µL de sangue).
 Com os parâmetros de referência, R₀ = 5 e o set point é x* = 200, y* = 16, v* = 320.
 
 ## Modelo adotado pelo grupo
@@ -70,12 +68,12 @@ Cada notebook tem uma célula de **configuração** com todos os parâmetros do 
 
 | Notebook | O que faz |
 |---|---|
+| `respostas.ipynb` | **principal**: gráficos e tabelas organizados na ordem das 4 perguntas do enunciado |
+| `grades_variacao.ipynb` | todas as grades de variação (mutação, custo de aptidão, eficácia da droga) e um resumo com o número de simulações de cada desfecho por grade |
+| `pergunta_2.ipynb` | pergunta 2: carga total, v1 e v2 no tempo para o cenário de referência e os casos de droga, e tabela comparando as grandezas da pergunta |
+| `simulacoes_drogas.ipynb` | simulação no tempo de cada droga em `CASOS` |
 | `simulacao.ipynb` | uma simulação e o seu relatório (gráfico + tabelas) |
 | `variacao.ipynb` | roda a simulação para cada combinação de `VARIACOES = {parâmetro: [valores]}`; relatório de cada rodada e tabela de comparação |
-| `grades_variacao.ipynb` | todas as grades de variação (mutação, custo de aptidão, eficácia da droga) e um resumo com o número de simulações de cada desfecho por grade |
-| `simulacoes_drogas.ipynb` | simulação no tempo de cada droga em `CASOS` |
-| `pergunta_2.ipynb` | pergunta 2: carga total, v1 e v2 no tempo para o cenário de referência e os casos de droga, e tabela comparando as grandezas da pergunta |
-| `respostas.ipynb` | gráficos e tabelas organizados na ordem das 4 perguntas do enunciado |
 
 Nas grades, cada ponto é uma simulação completa. **Forma:** quem domina no fim da terapia (bolinha = normal, quadrado = resistente) ou X se o vírus foi eliminado. **Cor (viridis):** dias desde o início da terapia até a inversão (v2 passa v1), na escala do menor ao maior dia da grade; sem inversão, cor máxima. Os pontos ficam igualmente espaçados, só nos valores simulados.
 
@@ -124,7 +122,7 @@ Gráfico, tabela com todos os parâmetros do modelo (sem droga e na terapia) e t
 
 "Final" é o fim da terapia simulada (0 se o vírus foi eliminado).
 
-**Valores a definir pelo grupo** (exemplos na célula de configuração dos notebooks): `k2`, `j12`, `j21`, o cenário de droga (`m1`, `m2`, `n1`, `n2`), as tolerâncias do critério, o limiar de eliminação e os valores das grades.
+**Onde ficam os valores:** os parâmetros novos (`k2`, `j12`, `j21`), a droga (`m1`, `m2`, `n1`, `n2`), as tolerâncias do critério, o limiar de eliminação e os valores das grades ficam na célula de configuração de cada notebook.
 
 ## Como rodar
 
@@ -135,4 +133,4 @@ jupyter notebook notebooks/                     # ou abra os notebooks no VS Cod
 
 Os notebooks importam os módulos de `../src/`. Ao mudar algum `.py` de `src/` com o notebook aberto, reinicie o kernel antes de rodar.
 
-Software: Python 3, NumPy, SciPy (`solve_ivp`, método LSODA, rtol = 1e-10) e Matplotlib.
+Software: Python 3, NumPy, SciPy (`solve_ivp`, método LSODA, rtol = 1e-10, atol = 1e-14), pandas e Matplotlib.
