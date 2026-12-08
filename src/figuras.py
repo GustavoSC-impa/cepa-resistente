@@ -136,17 +136,31 @@ def grade_3d(rodadas, titulo=None):
     return fig
 
 
-ROTULOS_GRADE = dict(j12="$j_{12}$ (1/dia)", j21="$j_{21}$ (1/dia)",
-                     custo="custo de aptidão (%)")
+ROTULOS_GRADE = dict(
+    j12="$j_{12}$ (1/dia)",
+    j21="$j_{21}$ (1/dia)",
+    custo="custo de aptidão (%)",
+    m1="eficácia da droga na infecção da normal ($1 - m_1$)",
+    m2="eficácia da droga na infecção da resistente ($1 - m_2$)",
+    n1="eficácia da droga na produção da normal ($1 - n_1$)",
+    n2="eficácia da droga na produção da resistente ($1 - n_2$)",
+)
+FORMATO_GRADE = dict(j12="{:.0e}", j21="{:.0e}", custo="{:.0f}",
+                     m1="{:g}", m2="{:g}", n1="{:g}", n2="{:g}")
 
 
 def _valor_grade(res, nome):
-    p = res.base
-    return 100 * (1 - p["k2"] / p["k1"]) if nome == "custo" else p[nome]
+    """Valor de um eixo da grade: custo em %, droga como eficácia (1 − m, 1 − n)."""
+    if nome == "custo":
+        return 100 * (1 - res.base["k2"] / res.base["k1"])
+    if nome in ("m1", "m2", "n1", "n2"):
+        return round(1 - res.terapia[nome], 10)
+    return res.base[nome]
 
 
 def grade_2d(rodadas, eixo_x, eixo_y, titulo=None):
-    """Grade 2D de dois parâmetros ("j12", "j21" ou "custo" = 1 − k2/k1, em %).
+    """Grade 2D de dois parâmetros: "j12", "j21", "custo" (1 − k2/k1, em %) ou
+    a droga "m1", "m2", "n1", "n2" (mostrada como eficácia, 1 − m e 1 − n).
 
     Os pontos ficam igualmente espaçados, só nos valores simulados.
     Forma: quem domina no fim da terapia (bolinha = normal, quadrado = resistente).
@@ -169,8 +183,8 @@ def grade_2d(rodadas, eixo_x, eixo_y, titulo=None):
     for eixo, valores, nome in ((ax.xaxis, VX, eixo_x), (ax.yaxis, VY, eixo_y)):
         unicos = np.unique(valores)
         posicoes.append(np.searchsorted(unicos, valores))
-        formato = "{:.0f}" if nome == "custo" else "{:.0e}"
-        eixo.set_ticks(range(len(unicos)), labels=[formato.format(v) for v in unicos])
+        eixo.set_ticks(range(len(unicos)),
+                       labels=[FORMATO_GRADE[nome].format(v) for v in unicos])
     X, Y = posicoes
     ax.grid(True, color="#777777", lw=1.2, zorder=0)
     ax.set_axisbelow(True)
