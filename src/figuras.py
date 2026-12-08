@@ -17,17 +17,6 @@ ROTULOS_VARIAVEIS = dict(x="$x$", y1="$y_1$", y2="$y_2$", v1="$v_1$", v2="$v_2$"
                          total="total ($v_1+v_2$)")
 COR_REFERENCIA = "#666666"  # linhas de marcação (infecção, terapia)
 
-plt.rcParams.update({
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-    "axes.grid": True,
-    "grid.alpha": 0.25,
-    "font.size": 10,
-    "savefig.dpi": 200,
-    "savefig.bbox": "tight",
-})
-
-
 def variaveis(res, cores=None, log=True, dias_sem_infeccao=30, titulo=None):
     """x, y1, y2, v1, v2 e a carga viral total (v1 + v2) no tempo, num único gráfico.
 

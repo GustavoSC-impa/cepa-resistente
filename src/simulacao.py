@@ -1,10 +1,10 @@
-"""Simulação: infecção -> sem droga até estabilizar -> fases de tratamento.
+"""Simulação: infecção -> sem droga até estabilizar -> terapia.
 
 Exemplo:
-    from simulacao import Fase, simular
-    res = simular([Fase(400, dict(m1=0.1), "terapia")])
+    from simulacao import simular
+    res = simular(droga=dict(m1=0.1), dias=400, base=dict(k2=90, j12=1e-4, j21=1e-4))
 
-Tempo: t = 0 é o início da primeira fase (início da terapia). A fase sem
+Tempo: t = 0 é o início da terapia. A fase sem
 droga fica em Resultado.t_pre / Resultado.y_pre, com tempos negativos
 (começa na infecção).
 
@@ -13,7 +13,7 @@ variável, |dX/dt| / X (por dia), tem de ficar abaixo da tolerância daquela
 variável durante uma janela contínua de dias.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 from scipy.integrate import solve_ivp
@@ -55,14 +55,6 @@ class CriterioEstabilizacao:
 
 
 @dataclass
-class Fase:
-    """Trecho do tratamento com parâmetros fixos ({} = sem droga)."""
-    dias: float
-    alteracoes: dict = field(default_factory=dict)
-    nome: str = ""
-
-
-@dataclass
 class Resultado:
     t: np.ndarray            # dias (0 = início da terapia)
     y: np.ndarray            # 5 × len(t): x, y1, y2, v1, v2
@@ -70,9 +62,8 @@ class Resultado:
     y_pre: np.ndarray
     set_point: np.ndarray    # estado no início da terapia
     dia_estabilizacao: float  # dias da infecção até o critério ser atingido
-    fases: list
-    parametros: list         # dicionário de parâmetros de cada fase
-    base: dict               # parâmetros sem droga (fase até estabilizar)
+    base: dict               # parâmetros sem droga (até estabilizar)
+    terapia: dict            # parâmetros durante a terapia
 
 
 def integrar(p, estado, dias, pontos=2000):
@@ -132,36 +123,20 @@ def estabilizar(p, criterio=None, estado=ESTADO_INICIAL, bloco_dias=1000.0):
         f"{', '.join(acima)}. Afrouxe as tolerâncias ou aumente dias_max.")
 
 
-def simular(fases, base=None, pontos_por_fase=2000, criterio=None):
-    """Simula sem droga da infecção até estabilizar e aplica as fases.
+def simular(droga, dias, base=None, pontos=2000, criterio=None):
+    """Simula sem droga da infecção até estabilizar e depois a terapia.
 
-    fases    : lista de Fase (ou uma única Fase).
-    base     : alterações dos parâmetros sem droga (ex.: dict(k2=80, j12=1e-4)).
-               A droga deve vir nas fases, não aqui.
+    droga    : alterações durante a terapia (ex.: dict(m1=0.1)).
+    dias     : duração da terapia.
+    base     : parâmetros sem droga (ex.: dict(k2=90, j12=1e-4, j21=1e-4)).
     criterio : CriterioEstabilizacao da fase sem droga.
     """
-    if isinstance(fases, Fase):
-        fases = [fases]
     base = dict(base or {})
     p_base = mod.parametros(**base)
+    p_terapia = mod.parametros(**{**base, **droga})
     t_pre, y_pre, dia_est = estabilizar(p_base, criterio)
     t_pre = t_pre - t_pre[-1]  # termina em 0 = início da terapia
-    estado = y_pre[:, -1]
-    sp = estado.copy()
-
-    ts, ys, params, t0 = [], [], [], 0.0
-    for fase in fases:
-        p = mod.parametros(**{**base, **fase.alteracoes})
-        t, y = integrar(p, estado, fase.dias, pontos_por_fase)
-        if ts:  # evita ponto repetido na emenda entre fases
-            t, y = t[1:], y[:, 1:]
-        ts.append(t + t0)
-        ys.append(y)
-        params.append(p)
-        estado = y[:, -1]
-        t0 += fase.dias
-
-    return Resultado(t=np.concatenate(ts), y=np.concatenate(ys, axis=1),
-                     t_pre=t_pre, y_pre=y_pre, set_point=sp,
-                     dia_estabilizacao=dia_est, fases=list(fases),
-                     parametros=params, base=p_base)
+    sp = y_pre[:, -1].copy()
+    t, y = integrar(p_terapia, sp, dias, pontos)
+    return Resultado(t=t, y=y, t_pre=t_pre, y_pre=y_pre, set_point=sp,
+                     dia_estabilizacao=dia_est, base=p_base, terapia=p_terapia)

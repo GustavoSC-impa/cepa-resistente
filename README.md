@@ -60,76 +60,53 @@ Faixas de referência do enunciado: mutação 10⁻⁵ a 10⁻⁴ por evento de 
 | `legado/` | primeira implementação em Python (odeint), **sem alterações** — duas versões com parâmetros diferentes |
 | `rascunhos/` | roteiro do artigo (`.docx`) e planilha comparando parâmetros e equilíbrios |
 | `src/` | código atual (abaixo) |
-| `tests/` | testes de consistência do modelo e da simulação |
-
-### Notas sobre as contas à mão (`notas/`)
-
-As contas usam a notação antiga (m e n na variante resistente; droga como k1 = 0). Conferidas numericamente contra a simulação: estão corretas. Para o modelo atual, trocar m → m2, n → n2, k1 → n1·k1 e, nos termos da variante normal, β → m1·β.
-
-- **Caso I (Estabilidade, Estabilidade2):** droga com k1 = 0; resistente domina.
-- **Caso y1 = 0 (Estabilidade5):** só é consistente se a infecção pela variante normal também for zerada (m1 = 0).
-- **Caso geral (Estabilidade3, Estabilidade4):** equação de 2º grau em x; a raiz fisicamente válida é a **menor** (sinal "−"); a outra gera populações negativas.
-
-Os notebooks em `legado/` têm erros de transcrição dessas fórmulas na célula 2: x do caso I usa `a` no lugar de `u`, y1 do caso I usa `−` no lugar de `×`, e o "caso geral" é a fórmula do caso y1 = 0.
 
 ## Código (`src/`)
 
 | Arquivo | O que faz |
 |---|---|
-| `notebook_simulacao.ipynb` | **ponto de entrada**: configuração (todos os parâmetros do modelo em `PARAMETROS` e `DROGA`, critério de estabilização, cores, limiares), simulação e relatório |
-| `modelo.py` | parâmetros (`BASE` do enunciado, `NOVOS` de exemplo, sem droga), as EDOs (`sistema`), R₁ e R₂, equilíbrio analítico (as contas de `notas/` automatizadas), jacobiana e autovalores |
-| `simulacao.py` | `simular()`: parte da infecção, roda sem droga até o critério de estabilização (`CriterioEstabilizacao`) e aplica as fases de tratamento (`Fase`) |
+| `notebook_simulacao.ipynb` | **ponto de entrada**: configuração (todos os parâmetros do modelo em `PARAMETROS` e `DROGA`, critério de estabilização, cores), simulação e relatório |
+| `modelo.py` | parâmetros do enunciado (`BASE`) e sem droga, as EDOs (`sistema`), R₁ e R₂, equilíbrio analítico (as contas de `notas/` automatizadas), jacobiana e autovalores |
+| `simulacao.py` | `simular()`: parte da infecção, roda sem droga até o critério de estabilização (`CriterioEstabilizacao`) e então roda a terapia |
 | `variacao.ipynb` | **variação de parâmetros**: define `VARIACOES = {parâmetro: [valores]}` e roda a simulação completa para cada valor (ou combinação), com o relatório de cada rodada e uma tabela de comparação (uma linha por rodada) |
 | `variacao.py` | `variar()`: roda `simular()` para cada combinação; parâmetros de droga (`m1`, `m2`, `n1`, `n2`) entram na terapia, os demais mudam o paciente desde a infecção |
-| `relatorio.py` | saída padronizada: `relatorio()` mostra o gráfico, uma tabela com todos os parâmetros (sem droga e na terapia) e uma tabela de valores organizada pelas 4 perguntas do enunciado; `comparar()` junta as rodadas da variação numa tabela; `Limiares` define sucesso, rebote e coexistência |
+| `relatorio.py` | saída padronizada: `relatorio()` mostra o gráfico, uma tabela com todos os parâmetros (sem droga e na terapia) e uma tabela de valores organizada pelas 4 perguntas do enunciado; `comparar()` junta as rodadas da variação numa tabela |
 | `figuras.py` | esquema de cores das variáveis (`CORES_VARIAVEIS`, usado por todos os gráficos) e o gráfico `variaveis()` (x, y1, y2, v1, v2 e carga total) |
 
 ### Como a simulação funciona
 
 1. **Infecção:** condição inicial do enunciado — x = 1000, y1 = y2 = 0, v1 = 10⁻³, v2 = 0 (a resistente surge só por mutação).
 2. **Sem droga até estabilizar:** integra (SciPy `solve_ivp`, LSODA) até a variação relativa |dX/dt|/X de **cada** variável ficar abaixo da sua tolerância (`var_x`, `var_y1`, `var_y2`, `var_v1`, `var_v2`) durante `janela_dias` seguidos. A janela evita parar num instante em que uma derivada passa por zero durante as oscilações.
-3. **Tratamento:** cada `Fase(dias, alterações)` roda com os parâmetros alterados (droga em `m1`, `m2`, `n1`, `n2`; `{}` = sem droga), a partir de onde a anterior parou.
+3. **Terapia:** a partir do set point, roda `dias` com os parâmetros da droga (`m1`, `m2`, `n1`, `n2`).
 
 No resultado, t = 0 é o início da terapia; a fase sem droga fica em `t_pre`/`y_pre` (tempos negativos).
 
 ```python
-from simulacao import Fase, simular, CriterioEstabilizacao
-import figuras as fig
+from simulacao import simular, CriterioEstabilizacao
+from relatorio import relatorio
 
-res = simular([Fase(100, dict(m1=0.1), "terapia"), Fase(200, {}, "interrupção")],
-              base=dict(k2=80),                       # paciente: custo de 20%
+res = simular(droga=dict(m1=0.1), dias=400,
+              base=dict(k2=90, j12=1e-4, j21=1e-4),
               criterio=CriterioEstabilizacao(var_x=1e-6, janela_dias=10))
-fig.variaveis(res)
+relatorio(res)
 ```
 
 Com custo de aptidão zero (k2 = k1) a estabilização leva séculos (~120 mil dias com tolerância 1e-6); nesse caso a simulação dá erro ao atingir `dias_max`.
 
 ### Relatório (`relatorio.py`)
 
-Gráfico, tabela com todos os parâmetros do modelo (coluna "sem droga" e uma coluna por fase do tratamento) e tabela de valores:
+Gráfico, tabela com todos os parâmetros do modelo (sem droga e na terapia) e tabela de valores:
 
 | Pergunta | Grandezas na tabela |
 |---|---|
-| 1. resistente antes da terapia | dias até estabilizar; y2 e v2 no set point; fração resistente no set point |
-| 2. carga viral após a terapia | carga total no set point e mínima; dia da mínima; queda (log10); dia em que a resistente domina; dia do rebote; valores finais de x, y1, y2, v1, v2 e carga total |
-| 3. sucesso do tratamento | R1 e R2 sem e com droga; carga final / carga no set point; sucesso |
-| 4. coexistência | fração resistente final; coexistem; fração resistente no equilíbrio com droga; estabilidade desse equilíbrio |
+| 1. resistente antes da terapia | y2 e v2 no set point; fração resistente no set point |
+| 2. carga viral após a terapia | carga total no set point e mínima; dia da mínima; valores finais de x, y1, y2, v1, v2 e carga total |
+| 3. número de reprodução | R1 e R2 sem e com droga |
+| 4. coexistência | fração resistente final; fração resistente no equilíbrio com droga; estabilidade desse equilíbrio |
 
-Definições (`Limiares`, escolhas do grupo): **sucesso** = carga total final abaixo de `limite_deteccao`; **rebote** = depois do mínimo, a carga volta a ≥ `rebote` × carga do set point; **coexistência** = a variante minoritária é ≥ `coexistencia` da carga total no fim. "Final" é o fim da terapia simulada; R e equilíbrio com droga usam os parâmetros da primeira fase.
+"Final" é o fim da terapia simulada.
 
-**Valores a definir pelo grupo** (exemplos na célula de configuração dos notebooks): `k2`, `j12`, `j21`, o cenário de droga (`m1`, `m2`, `n1`, `n2`), as tolerâncias do critério e os limiares do relatório (célula de configuração dos notebooks).
-
-## Estado e próximos passos
-
-- [x] Modelo definido pelo grupo
-- [x] Equilíbrios calculados à mão (e verificados)
-- [x] Simulação com o modelo adotado e os parâmetros do enunciado: infecção → set point → terapia
-- [x] Estabilidade: jacobiana 5×5 e autovalores no equilíbrio (`modelo.py`)
-- [ ] Definir e justificar os valores de exemplo
-- [x] Framework de variação de parâmetros (`variacao.ipynb`)
-- [ ] Estudar a variação da taxa de mutação, do custo de aptidão e da eficácia da droga
-- [ ] Figuras (2 a 3) e mini-artigo
-- [ ] Tabela de decisões de modelagem, tabela de parâmetros com fontes e declaração de uso de IA
+**Valores a definir pelo grupo** (exemplos na célula de configuração dos notebooks): `k2`, `j12`, `j21`, o cenário de droga (`m1`, `m2`, `n1`, `n2`), as tolerâncias do critério.
 
 ## Como rodar
 
@@ -137,13 +114,8 @@ Definições (`Limiares`, escolhas do grupo): **sucesso** = carga total final ab
 pip install -r requirements.txt
 jupyter notebook src/notebook_simulacao.ipynb   # simulação (ou abra no VS Code)
 jupyter notebook src/variacao.ipynb             # variação de parâmetros
-python tests/test_modelo.py                     # testes
 ```
 
 Ao mudar algum `.py` de `src/` com o notebook aberto, reinicie o kernel antes de rodar.
 
 Software: Python 3, NumPy, SciPy (`solve_ivp`, método LSODA, rtol = 1e-10) e Matplotlib.
-
-## Referências
-
-- Nowak, M. A. & May, R. M. (2000). *Virus Dynamics: Mathematical Principles of Immunology and Virology*. Oxford University Press. (não incluído no repositório por direitos autorais e tamanho)

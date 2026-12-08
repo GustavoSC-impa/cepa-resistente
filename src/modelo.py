@@ -24,26 +24,16 @@ BASE = dict(
     u=5.0,       # eliminação do vírus livre          [1/dia]
 )
 
-# Parâmetros novos: VALORES DE EXEMPLO, a definir e justificar pelo grupo.
-NOVOS = dict(
-    k2=90.0,     # produção de vírus, variante resistente (custo de 10%)
-    j12=1.5e-4,  # mutação normal -> resistente, no vírus livre [1/dia]
-    j21=1.5e-4,  # mutação resistente -> normal, no vírus livre [1/dia]
-)
-
+# Parâmetros novos (k2, j12, j21) e a droga: escolha do grupo, definidos na
+# célula de configuração dos notebooks.
 SEM_DROGA = dict(m1=1.0, m2=1.0, n1=1.0, n2=1.0)
 
 NOMES = ["x", "y1", "y2", "v1", "v2"]
 
 
 def parametros(**alteracoes):
-    """Junta base + novos + sem droga e aplica as alterações pedidas."""
-    p = {**BASE, **NOVOS, **SEM_DROGA}
-    desconhecidos = set(alteracoes) - set(p)
-    if desconhecidos:
-        raise KeyError(f"parâmetros desconhecidos: {sorted(desconhecidos)}")
-    p.update(alteracoes)
-    return p
+    """Parâmetros do enunciado, sem droga, com as alterações pedidas."""
+    return {**BASE, **SEM_DROGA, **alteracoes}
 
 
 def sistema(t, s, p):
@@ -58,11 +48,6 @@ def sistema(t, s, p):
         p["n1"] * p["k1"] * y1 - p["u"] * v1 - p["j12"] * v1 + p["j21"] * v2,
         p["n2"] * p["k2"] * y2 - p["u"] * v2 + p["j12"] * v1 - p["j21"] * v2,
     ]
-
-
-def R0_basico(p):
-    """R0 do modelo básico com os parâmetros da variante normal, sem droga."""
-    return p["beta"] * p["lam"] * p["k1"] / (p["d"] * p["a"] * p["u"])
 
 
 def numeros_de_reproducao(p):

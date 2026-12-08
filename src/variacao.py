@@ -13,7 +13,7 @@ Com mais de um parâmetro, roda todas as combinações.
 
 import itertools
 
-from simulacao import Fase, simular
+from simulacao import simular
 
 PARAMETROS_DROGA = {"m1", "m2", "n1", "n2"}
 
@@ -34,7 +34,6 @@ def variar(variacoes, droga, dias, base=None, criterio=None, pontos=2000):
         b, d = dict(base or {}), dict(droga)
         for nome, valor in valores.items():
             (d if nome in PARAMETROS_DROGA else b)[nome] = valor
-        res = simular([Fase(dias, d, "terapia")], base=b, criterio=criterio,
-                      pontos_por_fase=pontos)
+        res = simular(d, dias, base=b, pontos=pontos, criterio=criterio)
         rodadas.append((valores, res))
     return rodadas
