@@ -158,7 +158,7 @@ def _valor_grade(res, nome):
     return res.base[nome]
 
 
-def grade_2d(rodadas, eixo_x, eixo_y, titulo=None):
+def grade_2d(rodadas, eixo_x, eixo_y, titulo=None, manter=None):
     """Grade 2D de dois parâmetros: "j12", "j21", "custo" (1 − k2/k1, em %) ou
     a droga "m1", "m2", "n1", "n2" (mostrada como eficácia, 1 − m e 1 − n).
 
@@ -166,9 +166,16 @@ def grade_2d(rodadas, eixo_x, eixo_y, titulo=None):
     Forma: quem domina no fim da terapia (bolinha = normal, quadrado = resistente).
     Cor (viridis): dias desde o início da terapia até a inversão (v2 > v1), na
     escala do menor ao maior dia de inversão da grade. Sem inversão: cor máxima.
+    manter: função (valores variados) -> bool; os pontos em que ela dá False
+    não são desenhados, mas os eixos continuam com todos os valores da grade.
     """
     VX = np.array([_valor_grade(res, eixo_x) for _, res in rodadas])
     VY = np.array([_valor_grade(res, eixo_y) for _, res in rodadas])
+    eixos = [np.unique(VX), np.unique(VY)]
+    if manter is not None:
+        ok = np.array([bool(manter(v)) for v, _ in rodadas])
+        rodadas = [r for r, k in zip(rodadas, ok) if k]
+        VX, VY = VX[ok], VY[ok]
     DIA = np.array([np.nan if (d := dia_da_inversao(res)) is None else d
                     for _, res in rodadas])
     resistente = np.array([res.y[4, -1] > res.y[3, -1] for _, res in rodadas])
@@ -180,8 +187,8 @@ def grade_2d(rodadas, eixo_x, eixo_y, titulo=None):
 
     fig, ax = plt.subplots(figsize=(8, 6.5))
     posicoes = []
-    for eixo, valores, nome in ((ax.xaxis, VX, eixo_x), (ax.yaxis, VY, eixo_y)):
-        unicos = np.unique(valores)
+    for eixo, valores, nome, unicos in ((ax.xaxis, VX, eixo_x, eixos[0]),
+                                        (ax.yaxis, VY, eixo_y, eixos[1])):
         posicoes.append(np.searchsorted(unicos, valores))
         eixo.set_ticks(range(len(unicos)),
                        labels=[FORMATO_GRADE[nome].format(v) for v in unicos])
@@ -197,8 +204,8 @@ def grade_2d(rodadas, eixo_x, eixo_y, titulo=None):
                        norm=escala, marker=marcador, s=250, zorder=2)
         legenda.append(plt.Line2D([], [], ls="", marker=marcador, ms=10,
                                   color="gray", label=nome))
-    ax.set_xlim(-0.5, X.max() + 0.5)
-    ax.set_ylim(-0.5, Y.max() + 0.5)
+    ax.set_xlim(-0.5, len(eixos[0]) - 0.5)
+    ax.set_ylim(-0.5, len(eixos[1]) - 0.5)
     ax.set_xlabel(ROTULOS_GRADE[eixo_x])
     ax.set_ylabel(ROTULOS_GRADE[eixo_y])
     ax.legend(handles=legenda, loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2,
