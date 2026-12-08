@@ -57,3 +57,54 @@ def variaveis(res, cores=None, log=True, dias_sem_infeccao=30, titulo=None):
         ax.set_title(titulo, pad=28)
     fig.tight_layout()
     return fig
+
+
+def dia_da_inversao(res):
+    """Primeiro dia da terapia em que v2 > v1; None se não houver inversão."""
+    i = np.nonzero(res.y[4] > res.y[3])[0]
+    return float(res.t[i[0]]) if len(i) else None
+
+
+def grade_3d(rodadas, dias_terapia, titulo=None):
+    """Grade 3D: x = j12, y = j21 (escala log), z = custo de aptidão (1 − k2/k1).
+
+    Forma: quem domina no fim da terapia (bolinha = normal, quadrado = resistente).
+    Cor (viridis): dias desde o início da terapia até a inversão (v2 > v1).
+    Sem inversão: cor máxima, fixada em `dias_terapia` (a duração da terapia).
+    """
+    pontos = []
+    for _, res in rodadas:
+        p = res.base
+        dia = dia_da_inversao(res)
+        pontos.append((np.log10(p["j12"]), np.log10(p["j21"]),
+                       100 * (1 - p["k2"] / p["k1"]),
+                       dias_terapia if dia is None else dia,
+                       res.y[4, -1] > res.y[3, -1]))
+    X, Y, Z, C, resistente = (np.array(c) for c in zip(*pontos))
+
+    fig = plt.figure(figsize=(8, 7))
+    ax = fig.add_subplot(projection="3d")
+    escala = plt.Normalize(0, dias_terapia)
+    legenda = []
+    for marcador, filtro, nome in (("o", ~resistente, "normal domina"),
+                                   ("s", resistente, "resistente domina")):
+        if filtro.any():
+            ax.scatter(X[filtro], Y[filtro], Z[filtro], c=C[filtro],
+                       cmap="viridis", norm=escala, marker=marcador, s=60,
+                       depthshade=False)
+        legenda.append(plt.Line2D([], [], ls="", marker=marcador, ms=8,
+                                  color="gray", label=nome))
+    for eixo, valores in ((ax.xaxis, X), (ax.yaxis, Y)):
+        marcas = np.unique(valores)
+        eixo.set_ticks(marcas, labels=[f"{10 ** m:.0e}" for m in marcas])
+    ax.set_zticks(np.unique(Z))
+    ax.set_xlabel("$j_{12}$ (1/dia, escala log)", labelpad=10)
+    ax.set_ylabel("$j_{21}$ (1/dia, escala log)", labelpad=10)
+    ax.set_zlabel("custo de aptidão (%)")
+    ax.legend(handles=legenda, loc="upper left")
+    sc = plt.cm.ScalarMappable(norm=escala, cmap="viridis")
+    cb = fig.colorbar(sc, ax=ax, shrink=0.6, pad=0.1)
+    cb.set_label(f"dias até a inversão (sem inversão = {dias_terapia:g})")
+    if titulo:
+        ax.set_title(titulo)
+    return fig
